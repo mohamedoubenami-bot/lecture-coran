@@ -1,0 +1,22 @@
+import base64,os,json
+R='/home/user/app/';r=lambda p:open(R+p,encoding='utf8').read()
+font=base64.b64encode(open('/tmp/npm/font/package/files/amiri-quran-arabic-400-normal.woff2','rb').read()).decode()
+nb=lambda t:t.replace('« ','«\u00a0').replace(' »','\u00a0»')
+js=nb('\n'.join(r('src/'+f) for f in('core.js','lang.js','guide.js','explain.js','fin.js','cours.js','app.js')))
+gen=json.loads(r('src/cours.gen.json'));js=js.replace('%%NB%%',gen['NB']).replace('%%PC%%',gen['PC'])
+data='\n'.join(f'<script type="application/octet-stream" id="d-{f[:-4]}">{r("build/"+f)}</script>' for f in sorted(os.listdir(R+'build')) if f.endswith('.b64'))
+gl='Traduction mot à mot : <a href="https://github.com/DrUsamaN/CoranMot">Dr Usama Nonnenmacher</a>, reprise sans modification. Phonétique : Quran.com.'
+h=r('src/page.html')
+for k,v in(('FONT',font),('GLOSSRC',gl),('DATA',data),('JS',js)): h=h.replace('%%'+k+'%%',v)
+os.makedirs(R+'dist',exist_ok=True);open(R+'dist/lecture-du-coran.html','w',encoding='utf8').write(h);print(len(h.encode())/1e6,'Mo')
+
+# Version publiée dans Claude (dossier site/) : audio livré avec la page
+A={'Husary_64kbps':'husary','Alafasy_128kbps':'alafasy','Minshawy_Murattal_128kbps':'minshawi','Abdul_Basit_Murattal_64kbps':'abdulbasit'}
+if all(os.path.exists(R+f'site/opus/{d}.json') for d in A.values()):
+  import re
+  au={k:{'d':{'husary':'h','alafasy':'f','minshawi':'m','abdulbasit':'b'}[d],'t':json.load(open(R+f'site/opus/{d}.json')),'f':json.load(open(R+f'site/opus/{d}.pack.json'))} for k,d in A.items()}
+  g=re.sub(r'<script type="application/octet-stream" id="d-t_([^"]+)">.*?</script>\n?',lambda m:m[0] if m[1] in A else '',h,flags=re.S)
+  assert g.count('<script>\n')==1
+  g=g.replace('<script>\n','<script>const AUDIO='+json.dumps(au,separators=(',',':'))+';</script>\n<script>\n')
+  g=g.replace('<title>Lecture du Coran</title>','<title>Lecture du Coran</title>\n<meta name="claude:search" content="Application de lecture du Coran en français : texte arabe avec couleurs et noms des règles de tajwid, traduction mot à mot, récitation audio verset par verset et mot par mot. On touche un mot, une lettre ou une harakat pour voir sa prononciation et son rôle grammatical. Mushaf interactif, apprentissage du tajwid.">')
+  open(R+'site/index.html','w',encoding='utf8').write(g);print('site',len(g.encode())/1e6,'Mo')

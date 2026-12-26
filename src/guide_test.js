@@ -1,0 +1,4 @@
+// Chaque exemple doit exister mot pour mot dans le verset cité ; chaque signe du Coran doit avoir une fiche.
+const fs = require('fs'), { GUIDE } = require('./guide.js'), Q = JSON.parse(fs.readFileSync(__dirname + '/../build/quran.json')).s, st = w => w.replace(/[ۖ-ۛ۞۩]/g, '');
+let n = 0, ko = 0; for (const c in GUIDE) for (const [, t] of GUIDE[c].s) for (const [, s, a, w] of t.matchAll(/\[(\d+):(\d+)\|([^\]]+)\]/g)) { n++; const ws = Q[s - 1][4][a - 1][0].split(' '); if (!ws.some(x => x === w || st(x) === w)) { ko++; console.log('absent', s + ':' + a, w, '|', ws.map(st).filter(x => x.replace(/\p{Mn}/gu, '').slice(0, 3) === w.replace(/\p{Mn}/gu, '').slice(0, 3)).join(' ')); } }
+const signs = new Set(Q.flatMap(x => x[4].flatMap(v => [...v[0]]))); console.log(n, 'exemples,', ko, 'faux. Signes sans fiche :', [...signs].filter(c => (/\p{Mn}/u.test(c) || /[۞۩ۥۦٱةىءأإؤئ]/.test(c)) && !GUIDE[c]).join(' ') || 'aucun');

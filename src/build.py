@@ -3,7 +3,7 @@ R='/home/user/app/';r=lambda p:open(R+p,encoding='utf8').read()
 font=base64.b64encode(open('/tmp/npm/font/package/files/amiri-quran-arabic-400-normal.woff2','rb').read()).decode()
 nb=lambda t:t.replace('« ','«\u00a0').replace(' »','\u00a0»')
 js=nb('\n'.join(r('src/'+f) for f in('core.js','lang.js','guide.js','explain.js','fin.js','cours.js','app.js')))
-gen=json.loads(r('src/cours.gen.json'));js=js.replace('%%NB%%',gen['NB']).replace('%%PC%%',gen['PC'])
+js=js.replace('//%%NUIT%%',nb(r('src/tahajjud.js')));gen=json.loads(r('src/cours.gen.json'));js=js.replace('%%NB%%',gen['NB']).replace('%%PC%%',gen['PC'])
 data='\n'.join(f'<script type="application/octet-stream" id="d-{f[:-4]}">{r("build/"+f)}</script>' for f in sorted(os.listdir(R+'build')) if f.endswith('.b64'))
 gl='Traduction mot à mot : <a href="https://github.com/DrUsamaN/CoranMot">Dr Usama Nonnenmacher</a>, reprise sans modification. Phonétique : Quran.com.'
 h=r('src/page.html')

@@ -355,6 +355,7 @@ function peindrePage() { clearHL(); if (!HL.mu) return; $('page').querySelectorA
 function aller(v) {
   stop(); hideTip(); if (vue === 'lire') aller.y = scrollY; vue = v; document.body.dataset.vue = v; document.querySelectorAll('[data-onglet]').forEach(b => b.dataset.onglet === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if (v === 'lire') { $('page').innerHTML = ''; repaint(); scrollTo(0, aller.y || 0); return; }
+  if (v === 'nuit') { pageNuit(); scrollTo(0, 0); return; }
   (v === 'cours' ? pageCours : pageSubtil)(); peindrePage(); scrollTo(0, 0);
 }
 document.querySelectorAll('[data-onglet]').forEach(b => b.onclick = () => aller(b.dataset.onglet));
@@ -365,5 +366,6 @@ $('page').onclick = e => {
   else if (d.aller) document.getElementById(d.aller).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   else if (d.ok) { (pref.lec ||= {})[d.ok] = !pref.lec[d.ok]; save(); b.setAttribute('aria-pressed', pref.lec[d.ok]); b.textContent = pref.lec[d.ok] ? 'Leçon acquise ✓' : 'Je maîtrise cette leçon'; avance(); }
 };
+//%%NUIT%%
 prep('Husary_64kbps'); prep(pref.rec); modes(); show(pref.s, pref.a);
 })();

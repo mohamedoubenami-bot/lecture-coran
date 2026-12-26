@@ -3,7 +3,13 @@ R='/home/user/app/';r=lambda p:open(R+p,encoding='utf8').read()
 font=base64.b64encode(open('/tmp/npm/font/package/files/amiri-quran-arabic-400-normal.woff2','rb').read()).decode()
 nb=lambda t:t.replace('« ','«\u00a0').replace(' »','\u00a0»')
 js=nb('\n'.join(r('src/'+f) for f in('core.js','lang.js','guide.js','explain.js','fin.js','cours.js','app.js')))
-js=js.replace('//%%NUIT%%',nb(r('src/tahajjud.js')));gen=json.loads(r('src/cours.gen.json'));js=js.replace('%%NB%%',gen['NB']).replace('%%PC%%',gen['PC'])
+js=js.replace('//%%NUIT%%',nb(r('src/tahajjud.js')));
+# Débuts des 604 pages et des 240 quarts de ḥizb, en numéro de verset depuis le début du Coran (0 = 1:1)
+_b=[0]
+for _s in json.load(open(R+'build/quran.json'))['s']: _b.append(_b[-1]+len(_s[4]))
+_i=lambda s,a:_b[s-1]+a-1
+js=js.replace('%%PAGES%%',','.join(str(_i(*map(int,json.load(open(R+f'build/pages/{p}.json'))[0][0].split(':')))) for p in range(1,605))).replace('%%QUARTS%%',','.join(str(_i(*x)) for x in json.load(open(R+'build/quarts.json'))))
+gen=json.loads(r('src/cours.gen.json'));js=js.replace('%%NB%%',gen['NB']).replace('%%PC%%',gen['PC'])
 data='\n'.join(f'<script type="application/octet-stream" id="d-{f[:-4]}">{r("build/"+f)}</script>' for f in sorted(os.listdir(R+'build')) if f.endswith('.b64'))
 gl='Traduction mot à mot : <a href="https://github.com/DrUsamaN/CoranMot">Dr Usama Nonnenmacher</a>, reprise sans modification. Phonétique : Quran.com.'
 h=r('src/page.html')

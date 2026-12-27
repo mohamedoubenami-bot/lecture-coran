@@ -123,7 +123,7 @@ const plain = s => s.replace(/[^\u0621-\u064A\u0671]/g, '').replace('ٱ', 'ا');
 function isSubject(verb, form, already) {
   if (already) return false;
   const p = plain(form);
-  if (/^ت/.test(p) || ['وا', 'و', 'ا', 'ن'].includes(p)) return true;
+  if (/^ت/.test(p) || ['وا', 'و', 'ون', 'ا', 'ان', 'ين', 'ن'].includes(p)) return true;
   if (p === 'نا') return verb.f.has('PERF') && verb.person === '1P';
   return (p === 'ي' || p === 'ى') && verb.person === '2FS';
 }

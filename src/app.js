@@ -50,29 +50,38 @@ function verse(s, a) { // mots et lettres du texte affiché
   const o = { d, aff, all, L };
   if (cache.size > 400) cache.clear(); cache.set(key, o); return o;
 }
-const colorOf = l => ['m6', 'm4', 'm2', 'gh', 'q', 'm1', 'mu'].find(g => l.r.some(r => RULES[r][1] === g)) || '';
-
-// --- Couleurs : CSS Highlights, qui ne casse pas l'attache des lettres ---
-const HL = {}; if (self.CSS && CSS.highlights && self.Highlight) for (const g in GROUPS) CSS.highlights.set(g, HL[g] = new Highlight());
-// Navigateur sans CSS Highlights : le mot garde son texte intact, seule son encre est peinte par un dégradé calé sur chaque lettre
-const peints = new Set();
-function encre(node, letters) {
-  const e = node.parentElement, B = e.getBoundingClientRect(); if (!B.width) return; const L = [];
-  for (const l of letters) { const g = colorOf(l); if (!g || l.stop) continue; const r = new Range(); r.setStart(node, l.i); r.setEnd(node, l.j); const q = r.getBoundingClientRect(); if (q.width) L.push([(q.left - B.left) / B.width * 100, (q.right - B.left) / B.width * 100, g]); }
-  if (!L.length) return; L.sort((a, b) => a[0] - b[0]);
-  const bande = (base, f) => { let p = 0; const o = []; for (const [a, b, g] of L) { const x = Math.max(a, p); if (b <= x) continue; o.push(`${base} ${p}% ${x}%`, `${f(g)} ${x}% ${b}%`); p = b; } o.push(`${base} ${p}% 100%`); return `linear-gradient(90deg,${o.join(',')})`; };
-  e.style.backgroundImage = `${bande('var(--ink)', g => `var(--${g})`)}, ${bande('transparent', g => `var(--${g}b)`)}`; e.style.webkitBackgroundClip = e.style.backgroundClip = 'text, border-box'; e.style.webkitTextFillColor = 'transparent'; peints.add(e);
+// --- Mots déjà coloriés : dessinés par la police « Tajweed V4 » que Quran.com envoie, une police par page du mushaf de Médine ---
+// L'appli ne pose aucune couleur : elle montre d'abord le mot reçu en texte, puis le même mot colorié dès que sa police est arrivée.
+const API2 = 'https://api.quran.com/api/v4/verses/', CHAMPS = 'words=true&word_fields=code_v2,text_qpc_hafs,v2_page', POLICE = p => `https://verses.quran.foundation/fonts/quran/hafs/v4/colrv1/woff2/p${p}.woff2`;
+const PALETTES = !!self.CSS?.supports?.('font-palette', '--v0'), dessins = new Map(), demandes = new Map(), polices = new Map();
+if (PALETTES) { const st = document.createElement('style'), F = Array.from({ length: 604 }, (_, i) => 'v4p' + (i + 1)).join(); st.textContent = [0, 1, 2].map(n => `@font-palette-values --v${n}{font-family:${F};base-palette:${n}}`).join(''); document.head.append(st); }
+const unique = (M, k, f) => { if (!M.has(k)) { const p = f(); M.set(k, p); p.catch(() => M.delete(k)); } return M.get(k); };
+const police = p => unique(polices, p, async () => { const f = new FontFace('v4p' + p, `url(${POLICE(p)}) format("woff2")`); await f.load(); document.fonts.add(f); });
+async function motsColories(s, a, seul) { // mots d'un verset, tels qu'envoyés : dessin, page, et le même mot en texte
+  const k = s + ':' + a; if (dessins.has(k)) return dessins.get(k);
+  const q = seul ? `by_key/${k}?${CHAMPS}` : `by_chapter/${s}?${CHAMPS}&per_page=50&page=${Math.ceil(a / 50)}`;
+  await unique(demandes, q, async () => { const r = await fetch(API2 + q); if (!r.ok) throw Error(r.status); const j = await r.json(); for (const v of j.verses || [j.verse]) dessins.set(v.verse_key, v.words.filter(w => w.char_type_name === 'word').map(w => ({ g: w.code_v2, p: w.v2_page, t: w.text_qpc_hafs }))); });
+  return dessins.get(k) || [];
 }
-function paint(node, letters) { if (!HL.mu) return encre(node, letters); for (const l of letters) { const g = colorOf(l); if (!g || l.stop) continue; const r = new Range(); r.setStart(node, l.i); r.setEnd(node, l.j); HL[g].add(r); } }
-const clearHL = () => { peints.forEach(e => { e.style.backgroundImage = e.style.webkitBackgroundClip = e.style.backgroundClip = ''; e.style.webkitTextFillColor = ''; }); peints.clear(); for (const g in HL) HL[g].clear(); };
-let bigR = [];
+const sansEsp = t => t.replace(/\s/g, '');
+async function colorier(E, s, a, k0 = 0, seul) { // E : mots affichés en texte, à partir du mot k0
+  const d = brut(s, a), clair = !document.documentElement.dataset.c || document.documentElement.dataset.c === 'blanc'; if (!pref.tj || d.brut || !(PALETTES || clair)) return;
+  try {
+    const M = await motsColories(s, a || 1, seul), T = affiche(d).t; if (M.length !== T.length || M.some((m, k) => sansEsp(m.t) !== sansEsp(T[k]))) return; // pas exactement les mêmes mots : le texte reçu reste
+    await Promise.all([...new Set(E.map((_, i) => M[k0 + i].p))].map(police));
+    E.forEach((e, i) => { if (!e.isConnected || !pref.tj || e.classList.contains('gy') || e.textContent !== T[k0 + i]) return; const m = M[k0 + i]; e.textContent = m.g; e.className = 'gy'; e.style.fontFamily = 'v4p' + m.p; e.setAttribute('role', 'img'); e.setAttribute('aria-label', T[k0 + i]); });
+  } catch { } // sans connexion, le texte reçu reste affiché, sans couleurs
+}
 const seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { seen.unobserve(e.target); paintVerse(e.target); } }, { rootMargin: '600px' });
 // Règles à nommer sous le mot (les plus fréquentes, 2 temps, muettes et épaisses, restent en couleur seule)
 const named = ls => { const o = new Map(); for (const l of ls) for (const r of l.r) if (RULES[r] && NAMED.test(r)) o.set(RULES[r][0], RULES[r][1] || 'nz'); return [...o]; };
 function paintVerse(el) { const s = +el.dataset.s, v = verse(s, +el.dataset.a);
-  if (!el.dataset.nr) { el.dataset.nr = 1; el.querySelectorAll('.w').forEach((w, k) => w.insertAdjacentHTML('beforeend', named(lettres(v, k)).map(([n, g]) => `<small class="ru" style="--c:var(--${g});--b:var(--${g}b)">${n}</small>`).join(''))); }
-  if (!pref.tj) return; el.querySelectorAll('.w').forEach((w, k) => paint(w.firstChild.firstChild, lettres(v, k))); }
-function repaint() { clearHL(); document.querySelectorAll('.vv').forEach(e => { seen.unobserve(e); seen.observe(e); }); if (cur) bigPaint(); }
+  if (!el.dataset.nr) { el.dataset.nr = 1; el.querySelectorAll('.w').forEach((w, k) => w.insertAdjacentHTML('beforeend', named(lettres(v, k)).map(([n, g]) => `<small class="ru" style="--c:var(--${g})">${n}</small>`).join(''))); }
+  colorier([...el.querySelectorAll('.w')].map(w => w.firstChild), s, +el.dataset.a); }
+function repaint() { // après un changement de réglage : on repart du texte reçu
+  document.querySelectorAll('.gy').forEach(e => { e.textContent = e.getAttribute('aria-label'); e.className = ''; e.style.fontFamily = ''; e.removeAttribute('role'); e.removeAttribute('aria-label'); });
+  document.querySelectorAll('.vv').forEach(e => { seen.unobserve(e); seen.observe(e); }); document.querySelectorAll('[data-ex]').forEach(e => { if (e.dataset.plein) colorierEx(e); }); if (cur && $('big')) bigPaint(); }
+if (!PALETTES) new MutationObserver(repaint).observe(document.documentElement, { attributeFilter: ['data-c'] }); // sans palettes, le dessin noir ne sert que sur fond blanc
 
 // --- Affichage d'une sourate ---
 // RÈGLE ABSOLUE : le texte du Coran s'affiche caractère pour caractère comme dans la source (contrôle : src/texte_test.cjs).
@@ -86,7 +95,7 @@ const ICO = { play: ['Écouter ce verset', '<path d="M8 5l11 7-11 7z" fill="curr
 const btnV = (t, on) => `<button data-do="${t}" title="${ICO[t][0]}" aria-label="${ICO[t][0]}"${on === undefined ? '' : ` aria-pressed="${on}"`}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[t][1]}</svg></button>`;
 const key = (s, a) => s + ':' + a;
 function show(s, a = 1, scroll = true) {
-  stop(); pref.s = s; pref.a = Math.min(a, S[s - 1][4].length); save(); clearHL(); seen.disconnect();
+  stop(); pref.s = s; pref.a = Math.min(a, S[s - 1][4].length); save(); seen.disconnect();
   const x = S[s - 1], n = x[4].length;
   $('nom').textContent = `${s}. ${x[1]}`; $('nomar').textContent = x[0]; $('sub').textContent = `${x[2]}, ${n} versets, révélée à ${x[3] ? 'La Mecque' : 'Médine'}`;
   $('sourate').value = s; $('verset').max = n;
@@ -200,61 +209,9 @@ async function record(btn, k) {
 
 // --- Clic : mot, lettre, signe ---
 let cur = null;
-const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-// À qui appartient chaque pixel d'un mot : on le redessine sans chaque signe, ce qui disparaît est ce signe
-const inks = new Map();
-function inkMap(text, letters, fs) {
-  const id = text + fs; if (inks.has(id)) return inks.get(id);
-  const font = `${fs}px "Hafs"`; cv.font = font;
-  const pad = Math.ceil(fs * .6), w0 = cv.measureText(text).width, w = Math.ceil(w0), W = w + 2 * pad, H = Math.ceil(fs * 4.6), by = Math.round(fs * 2.7);
-  cv.canvas.width = W; cv.canvas.height = H; cv.font = font; cv.direction = 'rtl'; cv.textAlign = 'right';
-  const draw = (t, dx = 0) => { cv.clearRect(0, 0, W, H); cv.fillText(t, pad + w - dx, by); const d = cv.getImageData(0, 0, W, H).data, o = new Uint8Array(W * H); for (let i = 0; i < o.length; i++) o[i] = d[4 * i + 3] > 90; return o; };
-  const full = draw(text), own = new Uint8Array(W * H), marks = [];
-  for (const l of letters) { if (l.stop && /\p{Mn}/u.test(l.b)) marks.push({ l, m: '', i: l.i, n: 1 }); for (const x of l.d) marks.push({ l, m: x.m, i: x.i, n: x.n }); }
-  const bare = draw([...text].filter(c => !/\p{Mn}/u.test(c)).join(''));
-  for (const k of marks) { const t = text.slice(0, k.i) + text.slice(k.i + k.n), o = draw(t), dw = w0 - cv.measureText(t).width; k.px = [];
-    if (Math.abs(dw) > .4) { const q = draw(t, dw); for (let i = 0; i < o.length; i++) o[i] |= q[i]; } // sans ce signe le mot change de largeur : on compare aussi calé à gauche
-    for (let i = 0; i < o.length; i++) if (full[i] && !o[i] && !bare[i]) k.px.push(i);
-  }
-  // Un signe retiré peut déplacer ses voisins ou changer la lettre. Un signe est presque toujours une tache d'encre séparée :
-  // on lui donne celle qui disparaît avec lui, la plus proche de l'endroit où il se dessine seul.
-  const comp = new Int32Array(W * H), T = [null]; for (let i = 0; i < comp.length; i++) { if (!full[i] || comp[i]) continue; const n = T.length, px = [i]; comp[i] = n; for (let z = 0; z < px.length; z++) for (const d of [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1]) { const q = px[z] + d; if (full[q] && !comp[q]) { comp[q] = n; px.push(q); } } T.push({ px }); }
-  const milieu = px => [px.reduce((s, i) => s + i % W, 0) / px.length, px.reduce((s, i) => s + (i / W | 0), 0) / px.length], paires = [];
-  const libres = T.map((t, n) => t && { px: t.px, n, c: milieu(t.px) }).filter(t => t && t.px.length > 3 && t.px.length < fs * fs * .16 && t.px.filter(i => bare[i]).length < t.px.length * .7);
-  for (const k of marks) {
-    const g = k.l.d?.filter(x => !x.m).map(x => x.i) || [], q = draw([...text].filter((c, i) => !/\p{Mn}/u.test(c) || i >= k.i && i < k.i + k.n || g.includes(i)).join('')), z = [], part = {}; for (let i = 0; i < q.length; i++) if (q[i] && !bare[i]) z.push(i); for (const i of k.px) part[comp[i]] = (part[comp[i]] || 0) + 1;
-    const m = z.length ? milieu(z) : k.px.length ? milieu(k.px) : null; if (m) for (const t of libres) { const p = (part[t.n] || 0) / t.px.length, d = Math.hypot(m[0] - t.c[0], m[1] - t.c[1]) / fs; if (d < .7 || p > .6) paires.push([p - d * 1.2, k, t]); }
-  }
-  for (const [n, k, t] of paires.sort((x, y) => y[0] - x[0])) if (n > -.6 && !k.ok && !t.ok) { k.ok = t.ok = true; k.px = t.px; }
-  for (const [n, k, t] of paires) if (k.l.stop && !t.ok && n > .1) { t.ok = true; k.px = k.px.concat(t.px); } // un signe d'arrêt peut être fait de plusieurs taches
-  // un signe posé sur un autre bouge avec lui : le plus petit ensemble de pixels gagne
-  [...marks].sort((x, y) => y.px.length - x.px.length).forEach(k => { for (const i of k.px) own[i] = marks.indexOf(k) + 1; });
-  const r = { full, own, marks, W, H, pad, w, by }; if (inks.size > 300) inks.clear(); inks.set(id, r); return r;
-}
-function strokes(node, p, M, ox) { // les deux traits de لا, séparés du haut jusqu'au croisement
-  const r = new Range(); r.setStart(node, p.lam.i); r.setEnd(node, p.alif.j); const R = [...r.getClientRects()].filter(b => b.width > 1); if (!R.length) return [];
-  const x0 = Math.max(0, Math.floor(Math.min(...R.map(b => b.left)) - ox) - 2), x1 = Math.min(M.W - 1, Math.ceil(Math.max(...R.map(b => b.right)) - ox)), A = new Set(), B = new Set(); let seen = 0;
-  for (let y = 0; y < M.H; y++) { const runs = []; for (let x = x0; x <= x1; x++) { const i = y * M.W + x; if (!M.full[i] || M.own[i]) continue; const q = runs.at(-1); if (q && q.at(-1) === i - 1) q.push(i); else runs.push([i]); }
-    if (runs.length > 1) { seen++; runs[0].forEach(i => A.add(i)); runs[1].forEach(i => B.add(i)); } else if (seen > 3) break; }
-  return seen > 3 ? [{ l: p.alif.dans || p.alif, px: A }, { l: p.lam, px: B }] : [];
-}
-function hit(node, word, letters, x, y, near) { // lettre ou signe dessiné le plus près du pointeur
-  const r = new Range(), fs = parseFloat(getComputedStyle(node.parentElement).fontSize); r.selectNodeContents(node); const R = r.getBoundingClientRect(), M = inkMap(node.data, letters, fs);
-  cv.font = `${fs}px "Hafs"`; const f = cv.measureText('ب'), base = R.top + (R.height - f.fontBoundingBoxAscent - f.fontBoundingBoxDescent) / 2 + f.fontBoundingBoxAscent;
-  const ox = R.right - M.pad - M.w, oy = base - M.by, px = Math.round(x - ox), py = Math.round(y - oy), rad = Math.ceil(fs * .24);
-  const at = X => { let best = null, bd = 1e9; for (const l of letters) { r.setStart(node, l.i); r.setEnd(node, l.j); for (const b of r.getClientRects()) { if (b.width < 1) continue; const dx = X < b.left ? b.left - X : X > b.right ? X - b.right : 0; if (dx < bd) { bd = dx; best = { l, b }; } } } return best; };
-  let bi = -1, bd = rad * rad + 1; for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) { const X = px + i, Y = py + j, d = i * i + j * j; if (d < bd && X >= 0 && Y >= 0 && X < M.W && Y < M.H && M.full[Y * M.W + X]) { bd = d; bi = Y * M.W + X; } }
-  if (bi < 0 && near) return null;
-  const k = bi >= 0 && M.own[bi] ? M.marks[M.own[bi] - 1] : null; let g = k ? null : at(bi >= 0 ? ox + bi % M.W : x); if (!k && !g) return null;
-  const pair = g && lamAlif(g.l, letters); if (pair && bi >= 0) { const w = strokes(node, pair, M, ox).find(t => t.px.has(bi)); if (w) { const xs = [...w.px].map(i => i % M.W), ys = [...w.px].map(i => i / M.W | 0), a = Math.min(...xs), b = Math.min(...ys); return { l: w.l, m: '', box: { x: ox + a, y: oy + b, w: Math.max(...xs) - a + 1, h: Math.max(...ys) - b + 1 } }; } }
-  const box = [1e9, 1e9, -1, -1], add = i => { const X = i % M.W, Y = i / M.W | 0; box[0] = Math.min(box[0], X); box[1] = Math.min(box[1], Y); box[2] = Math.max(box[2], X); box[3] = Math.max(box[3], Y); };
-  if (k) { for (const i of k.px) if (M.marks[M.own[i] - 1] === k) add(i); } else { const x0 = Math.max(0, Math.floor(g.b.left - ox)), x1 = Math.min(M.W - 1, Math.ceil(g.b.right - ox)); for (let Y = 0; Y < M.H; Y++) for (let X = x0; X <= x1; X++) { const i = Y * M.W + X; if (M.full[i] && !M.own[i]) add(i); } }
-  return { l: k ? k.l : g.l, m: k ? k.m : '', box: box[2] < 0 ? null : { x: ox + box[0], y: oy + box[1], w: box[2] - box[0] + 1, h: box[3] - box[1] + 1 } };
-}
-function open(s, a, k, ev, node) {
+function open(s, a, k) {
   const v = verse(s, a), letters = lettres(v, k); document.querySelectorAll('.w.sel').forEach(e => e.classList.remove('sel'));
-  let h = null; if (ev && ev.clientX) h = hit(node, v.aff.t[k], letters, ev.clientX, ev.clientY);
-  cur = { s, a, k, l: h?.l || letters.find(l => !l.stop), m: h?.m || '' }; detail(); poseFiche(); $('side').classList.add('open'); $('side').scrollTop = 0; document.body.classList.add('fiche');
+  cur = { s, a, k, l: letters.find(l => !l.stop), m: '' }; detail(); poseFiche(); $('side').classList.add('open'); $('side').scrollTop = 0; document.body.classList.add('fiche');
   const e = document.querySelector('.w.sel'), h1 = $('side').getBoundingClientRect().top, r = e?.getBoundingClientRect(); if (r && (r.bottom > h1 - 8 || r.top < 0)) scrollBy({ top: r.bottom > h1 - 8 ? r.bottom - h1 + 24 : r.top - 24, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); // le mot reste visible au-dessus de la fiche
 }
 // Signe montré seul, sur un trait d'appui : recopié du mot s'il vient d'un verset, sinon dans le code de la même police
@@ -272,8 +229,9 @@ async function remplirUn(e) {
   const ex = e.dataset.ex, [s, a, k, z] = (ex || e.dataset.tx).split(',').map(Number); try { await unVerset(s, a); } catch { if (e.isConnected) proche.observe(e); return; }
   const v = verse(s, a), o = ex ? e.firstChild : e; if (v.d.brut) { o.textContent = v.d[5]; return; }
   const t = mots1(s, a, k, z + 1); if (!v.d[5].includes(t)) { o.textContent = v.d[5]; return; } if (!ex) { o.textContent = t; return; }
-  o.innerHTML = v.aff.t.slice(k, z + 1).map((w, i) => `<span>${esc(w)}</span>${k + i < z ? v.aff.s[k + i] : ''}`).join(''); o.querySelectorAll('span').forEach((x, i) => paint(x.firstChild, v.all.filter(l => l.w === k + i)));
+  o.innerHTML = v.aff.t.slice(k, z + 1).map((w, i) => `<span>${esc(w)}</span>${k + i < z ? v.aff.s[k + i] : ''}`).join(''); e.dataset.plein = 1; colorierEx(e);
 }
+const colorierEx = e => { const [s, a, k] = e.dataset.ex.split(',').map(Number); return colorier([...e.firstChild.querySelectorAll('span')], s, a, k, true); };
 addEventListener('online', () => { document.querySelectorAll('[data-tx],[data-ex]').forEach(e => { if (/^…?$/.test(e.textContent)) { proche.unobserve(e); proche.observe(e); } }); if ($('texte').querySelector('.att button')) show(pref.s, pref.a); });
 const guide = c => GUIDE[c] ? GUIDE[c].s.map(([t, x]) => `<div><dt>${t}</dt><dd>${rich(x)}</dd></div>`).join('') : '';
 const more = c => GUIDE[c] ? `<h4>En savoir plus sur ce signe</h4><dl>${guide(c)}</dl>` : '';
@@ -291,8 +249,8 @@ function laHTML(l, letters, L) {
   return `<h4>Lâm-alif : quel trait est quelle lettre ?</h4><p>Regardez le <b>haut</b> des deux traits. ${LA_RULE}</p>${laFig()}`;
 }
 // --- Bulle au passage de la souris ---
-const tip = $('tip'), ring = $('ring'); let tipKey = '';
-function hideTip() { tip.hidden = ring.hidden = true; tipKey = ''; }
+const tip = $('tip'); let tipKey = '';
+function hideTip() { tip.hidden = true; tipKey = ''; }
 function brief(l, m, L, v) { // nom et sens en quelques mots
   const names = l.r.filter(r => RULES[r]).map(r => RULES[r]);
   if (l.stop) return [cap(STOPS[l.b][0]), GUIDE[l.b].b, tileMark(l.b), []];
@@ -300,15 +258,13 @@ function brief(l, m, L, v) { // nom et sens en quelques mots
   const N = LETTERS[l.b] || ['lettre', '', '', '']; return [cap(N[0]), GUIDE[l.b] ? GUIDE[l.b].b : N[3], l.c, names];
 }
 function hover(e) {
-  if (e.pointerType !== 'mouse') return; const big = e.target.closest?.('#big'), w = big ? null : e.target.closest?.('.w'); if (!big && !w) return hideTip();
-  const p = w?.parentElement, s = big ? cur.s : +p.dataset.s, a = big ? cur.a : +p.dataset.a, k = big ? cur.k : +w.dataset.k, v = verse(s, a), node = (big || w).firstChild.firstChild, h = hit(node, v.aff.t[k], lettres(v, k), e.clientX, e.clientY, true);
-  if (!h) return hideTip(); const id = [!!big, s, a, k, h.l.i, h.m].join(); if (id === tipKey) return; tipKey = id;
-  const [t, d, sym, rs] = brief(h.l, h.m, v.L, v), la = lamAlif(h.l, lettres(v, k));
+  if (e.pointerType !== 'mouse') return; const b = e.target.closest?.('.tiles button'); if (!b || !cur) return hideTip();
+  const { s, a, k } = cur, v = verse(s, a), L = lettres(v, k), h = { l: L[b.dataset.i], m: b.dataset.m }; if (!h.l) return hideTip(); const id = [s, a, k, b.dataset.i, h.m].join(); if (id === tipKey) return; tipKey = id;
+  const [t, d, sym, rs] = brief(h.l, h.m, v.L, v), la = lamAlif(h.l, L);
   tip.innerHTML = `<i lang="ar">${esc(sym)}</i><div><b>${esc(t)}</b><p>${esc(d)}</p>${la && !h.m && la.me !== 'h' ? `<p><b>${la.me === 'lam' ? 'Trait de droite dans لا : il se lit en premier.' : 'Trait de gauche dans لا : il vient après le lâm.'}</b></p>` : ''}${rs.map(r => `<p class="rl"><span class="dot" style="--c:var(--${r[1] || 'line'})"></span><span><b>${r[0]}</b>${r[3] ? `, ${r[3]}` : ''}</span></p>`).join('')}${GUIDE[h.m || h.l.b] || la && !h.m ? '<p class="cl">Cliquez pour l’explication complète</p>' : ''}</div>`;
   if (!entier(v) || !duMot(tip.querySelector('i').textContent, v.aff.t[k])) return hideTip();
-  tip.hidden = false; const b = h.box || { x: e.clientX, y: e.clientY, w: 1, h: 1 }, T = tip.getBoundingClientRect(), W = document.documentElement.clientWidth;
-  tip.style.left = Math.max(8, Math.min(W - T.width - 8, b.x + b.w / 2 - T.width / 2)) + 'px'; tip.style.top = (b.y - T.height - 14 > 4 ? b.y - T.height - 14 : b.y + b.h + 14) + 'px';
-  ring.hidden = !h.box; ring.style.cssText = `left:${b.x - 4}px;top:${b.y - 4}px;width:${b.w + 8}px;height:${b.h + 8}px`;
+  tip.hidden = false; const r = b.getBoundingClientRect(), T = tip.getBoundingClientRect(), W = document.documentElement.clientWidth;
+  tip.style.left = Math.max(8, Math.min(W - T.width - 8, r.x + r.width / 2 - T.width / 2)) + 'px'; tip.style.top = (r.y - T.height - 10 > 4 ? r.y - T.height - 10 : r.bottom + 10) + 'px';
 }
 document.addEventListener('pointermove', hover); document.addEventListener('scroll', hideTip, true); document.addEventListener('pointerdown', hideTip); document.documentElement.addEventListener('pointerleave', hideTip);
 // Grammaire : étiquettes du Quranic Arabic Corpus, traduites une à une, posées sur le morceau du mot affiché
@@ -326,13 +282,12 @@ ${lem ? `<div class="sg"><i lang="ar">${esc(lem)}</i><div><b>Forme du dictionnai
 <p class="src">Sourate ${s}, ${a ? `verset ${a}` : 'basmala'}, mot ${k + 1}</p></div>`;
   if (!ficheFidele(v, k)) return ficheBrute(s, a);
   $('w1').onclick = () => playWord(s, a, k, 1); $('w2').onclick = () => playWord(s, a, k, .6);
-  $('big').onclick = e => { const h = hit($('big').firstChild.firstChild, v.aff.t[k], letters, e.clientX, e.clientY); if (h) { cur.l = h.l; cur.m = h.m; one(); } };
   $('det').querySelector('.tiles').onclick = e => { const b = e.target.closest('button'); if (b) { cur.l = letters[b.dataset.i]; cur.m = b.dataset.m; one(); } };
   document.querySelectorAll(`.vv[data-s="${s}"][data-a="${a}"] .w[data-k="${k}"]`).forEach(e => e.classList.add('sel'));
   bigPaint(); one();
 }
-function ficheBrute(s, a) { bigPaint(); $('det').innerHTML = '<div><p class="ar" lang="ar"></p><p class="src">Le détail de ce mot ne correspond pas au texte reçu. Il n’est pas affiché : voici le texte reçu.</p></div>'; $('det').querySelector('.ar').textContent = recuDe(s, a); }
-function bigPaint() { for (const [g, r] of bigR) HL[g].delete(r); bigR = []; if (!pref.tj || !$('big')) return; const v = verse(cur.s, cur.a), n = $('big').firstChild.firstChild; if (!HL.mu) return paint(n, v.all.filter(l => l.w === cur.k)); for (const l of v.all) if (l.w === cur.k && !l.stop) { const g = colorOf(l); if (g) { const r = new Range(); r.setStart(n, l.i); r.setEnd(n, l.j); HL[g].add(r); bigR.push([g, r]); } } }
+function ficheBrute(s, a) { $('det').innerHTML = '<div><p class="ar" lang="ar"></p><p class="src">Le détail de ce mot ne correspond pas au texte reçu. Il n’est pas affiché : voici le texte reçu.</p></div>'; $('det').querySelector('.ar').textContent = recuDe(s, a); }
+const bigPaint = () => colorier([$('big').firstChild], cur.s, cur.a, cur.k);
 const oneFidele = (v, k) => { const q = $('un').querySelector('h3 .q'); if (!q || duMot(q.textContent, v.aff.t[k])) return true; ficheBrute(cur.s, cur.a); return false; };
 function one() {
   const { s, a, k, l, m } = cur, v = verse(s, a), L = v.L, letters = v.all.filter(x => x.w === k), i = letters.indexOf(l);
@@ -385,12 +340,12 @@ const grandir = () => document.fonts.load('80px "Hafs"').then(() => { const x = 
   e.style.fontSize = 100 * k + 'px'; e.style.transform = `translate(${(m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2 * k}px,${((m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) - (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent)) / 2 * k}px)`; }); });
 const sym = c => `<details><summary><i class="sy" lang="ar"><span>${/\p{Mn}/u.test(c) ? tileMark(c) : c}</span></i><span><b>${cap((STOPS[c] || MARKS[c] || LETTERS[c])[0])}</b>. ${GUIDE[c].b}</span></summary><dl>${guide(c)}</dl></details>`;
 document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => b.closest('dialog').close());
-$('b-leg').onclick = () => { $('legc').innerHTML = Object.entries(GROUPS).map(([g, n]) => `<h3 id="r-${g}" class="gh" style="color:var(--${g});background:var(--${g}b)">${n}</h3>` + Object.values(RULES).filter(r => r[1] === g).map(r => `<div class="rl"><span class="dot" style="--c:var(--${g})"></span><span><b>${r[0]}</b>${r[3] ? ` (${r[3]})` : ''}. ${r[2]}</span></div>`).join('')).join('') + `<h3 style="margin-top:16px">Sans couleur, expliquées au clic</h3>` + Object.values(RULES).filter(r => !r[1]).map(r => `<div class="rl"><span class="dot"></span><span><b>${r[0]}</b>${r[3] ? ` (${r[3]})` : ''}. ${r[2]}</span></div>`).join(''); $('legc').innerHTML += [['Signes d’arrêt et repères', Object.keys(STOPS).filter(c => c !== 'ۙ')], ['Voyelles et autres signes', Object.keys(MARKS).filter(c => c !== 'ۭ')], ['Lettres particulières', ['ٰ', 'ۥ', 'ۦ', 'ٱ', 'ة', 'ى', 'ء']]].map(([t, cs]) => `<h3 style="margin-top:16px">${t}</h3>` + cs.map(sym).join('')).join('') + `<details><summary><i class="sy" lang="ar">لا</i><span><b>Lâm-alif</b>. Deux lettres croisées. ${LA_RULE}</span></summary><p>Regardez le haut des deux traits :</p>${laFig()}<p>Les signes posés du côté droit appartiennent au lâm, ceux du côté gauche à l’alif.</p></details>`; laPaint(); $('leg').showModal(); grandir(); $('leg').scrollTop = 0; };
+$('b-leg').onclick = () => { $('legc').innerHTML = Object.entries(GROUPS).map(([g, n]) => `<h3 id="r-${g}" class="gh"><i class="dot" style="--c:var(--${g})"></i>${n}</h3>` + Object.values(RULES).filter(r => r[1] === g).map(r => `<div class="rl"><span class="dot" style="--c:var(--${g})"></span><span><b>${r[0]}</b>${r[3] ? ` (${r[3]})` : ''}. ${r[2]}</span></div>`).join('')).join('') + `<h3 style="margin-top:16px">Sans couleur, expliquées au clic</h3>` + Object.values(RULES).filter(r => !r[1]).map(r => `<div class="rl"><span class="dot"></span><span><b>${r[0]}</b>${r[3] ? ` (${r[3]})` : ''}. ${r[2]}</span></div>`).join(''); $('legc').innerHTML += [['Signes d’arrêt et repères', Object.keys(STOPS).filter(c => c !== 'ۙ')], ['Voyelles et autres signes', Object.keys(MARKS).filter(c => c !== 'ۭ')], ['Lettres particulières', ['ٰ', 'ۥ', 'ۦ', 'ٱ', 'ة', 'ى', 'ء']]].map(([t, cs]) => `<h3 style="margin-top:16px">${t}</h3>` + cs.map(sym).join('')).join('') + `<details><summary><i class="sy" lang="ar">لا</i><span><b>Lâm-alif</b>. Deux lettres croisées. ${LA_RULE}</span></summary><p>Regardez le haut des deux traits :</p>${laFig()}<p>Les signes posés du côté droit appartiennent au lâm, ceux du côté gauche à l’alif.</p></details>`; laPaint(); $('leg').showModal(); grandir(); $('leg').scrollTop = 0; };
 $('b-prog').onclick = () => {
   const by = {}, n = Object.keys(lus).length, rv = Object.keys(revoir); Object.keys(lus).forEach(k => { const s = +k.split(':')[0]; by[s] = (by[s] || 0) + 1; });
   $('progc').innerHTML = `<h2>Mes progrès</h2><p>${n} verset${n > 1 ? 's' : ''} que je sais lire sur 6 236</p><progress max="6236" value="${n}"></progress>${rv.length ? `<h3 style="margin-top:16px">À revoir</h3><div class="occ">${rv.map(k => `<button data-k="${k}">${esc(S[k.split(':')[0] - 1][1])} ${k}</button>`).join('')}</div>` : ''}${Object.keys(by).length ? '<h3 style="margin-top:16px">Par sourate</h3>' + Object.keys(by).map(s => `<p>${esc(S[s - 1][1])} : ${by[s]} sur ${S[s - 1][4].length}</p><progress max="${S[s - 1][4].length}" value="${by[s]}"></progress>`).join('') : '<p>Appuyez sur « Je sais le lire » sous un verset pour le compter ici.</p>'}<p class="src">Ces progrès sont gardés dans ce navigateur, sur cet appareil.</p>`;
   $('progc').onclick = e => { const k = e.target.dataset.k; if (k) { $('prog').close(); show(...k.split(':').map(Number)); } }; $('prog').showModal(); };
-$('lgd').innerHTML = Object.entries(SHORT).map(([g, n]) => `<button data-g="${g}" style="--c:var(--${g});--b:var(--${g}b)">${n}</button>`).join(''); $('lgd').onclick = e => { if (e.target.dataset.g) { $('b-leg').onclick(); document.getElementById('r-' + e.target.dataset.g).scrollIntoView(); } };
+$('lgd').innerHTML = Object.entries(SHORT).map(([g, n]) => `<button data-g="${g}" style="--c:var(--${g})"><i class="dot"></i>${n}</button>`).join(''); $('lgd').onclick = e => { const g = e.target.closest('button')?.dataset.g; if (g) { $('b-leg').onclick(); document.getElementById('r-' + g).scrollIntoView(); } };
 // --- Affichage du cours et des subtilités ---
 const arTxt = t => esc(t).replace(/\[(\d+:\d+)\|(\d+-\d+)\]|[\u0621-\u065F\u0670-\u06ED\u08F0-\u08F2]+(?: [\u0621-\u065F\u0670-\u06ED]+)*|ـ[\u064B-\u0670\u06D6-\u06ED]+/g, (m, r, w) => r ? cite(r, w, ' class="q"') : `<bdi lang="ar"${m[0] === 'ـ' ? ' class="q sgn"' : ''}>${m[0] === 'ـ' && m.length === 2 ? tileMark(m[1]) : m}</bdi>`);
 function exemple(e) { // mots du verset, avec leurs couleurs de tajwid
@@ -402,7 +357,7 @@ let vue = 'lire';
 const regle = x => { const [n, ...d] = x.split(' :: '); return d.length ? `<b>${arTxt(n)}.</b> ${arTxt(d.join(''))}` : arTxt(x); };
 const nom = z => { const [n, ar, d] = z.split('|'); return `<p class="nom">Nom de la règle : <b>${esc(n)}</b> <bdi lang="ar">${ar}</bdi> <span>(${esc(d)})</span></p>`; };
 const methode = ([t, li, suite]) => `<div class="meth"><p><b>${arTxt(t)}</b></p><ol>${li.map(x => typeof x === 'string' ? `<li>${arTxt(x)}</li>` : `<li>${arTxt(x[0])}<ul>${x.slice(1).map(y => `<li>${arTxt(y)}</li>`).join('')}</ul></li>`).join('')}</ol>${suite ? `<p>8 mots font exception. <button class="btn s" data-aller="lec${suite}">Voir la leçon ${suite + 1}</button></p>` : ''}</div>`;
-const lecon = (l, i) => `<section class="lec" id="lec${i}"><div><h3>${i + 1}. ${arTxt(l.t)}</h3>${nom(l.z)}<p class="ret">${arTxt(l.b)}</p>${l.m ? methode(l.m) : ''}${l.x.length ? `<ul>${l.x.map(x => `<li>${regle(x)}</li>`).join('')}</ul>` : ''}${cas(l.k)}${l.c.length ? `<p class="coul">${l.c.map(g => `<span><i class="dot" style="--c:var(--${g})"></i>${GROUPS[g].split(' :')[0]}</span>`).join('')}</p>` : ''}${l.n ? `<p>${l.n}</p>` : ''}<p><b>L’erreur fréquente.</b> ${arTxt(l.f)}</p><p><b>À vous.</b> ${arTxt(l.g[1])}</p><div class="row"><button class="btn" data-va="${l.g[0]},1">Ouvrir la sourate ${l.g[0]}</button><button class="btn s" data-ok="${i}" aria-pressed="${!!pref.lec?.[i]}">${pref.lec?.[i] ? 'Leçon acquise ✓' : 'Je maîtrise cette leçon'}</button></div></div><div><h4>Exemples <small>${l.v || ''}</small></h4><ul class="exs">${l.e.map(exemple).join('')}</ul></div></section>`;
+const lecon = (l, i) => `<section class="lec" id="lec${i}"><div><h3>${i + 1}. ${arTxt(l.t)}</h3>${nom(l.z)}<p class="ret">${arTxt(l.b)}</p>${l.m ? methode(l.m) : ''}${l.x.length ? `<ul>${l.x.map(x => `<li>${regle(x)}</li>`).join('')}</ul>` : ''}${cas(l.k)}${l.c.length ? `<p class="coul">${l.c.map(g => `<span><i class="dot" style="--c:var(--${g})"></i>${GROUPS[g]}</span>`).join('')}</p>` : ''}${l.n ? `<p>${l.n}</p>` : ''}<p><b>L’erreur fréquente.</b> ${arTxt(l.f)}</p><p><b>À vous.</b> ${arTxt(l.g[1])}</p><div class="row"><button class="btn" data-va="${l.g[0]},1">Ouvrir la sourate ${l.g[0]}</button><button class="btn s" data-ok="${i}" aria-pressed="${!!pref.lec?.[i]}">${pref.lec?.[i] ? 'Leçon acquise ✓' : 'Je maîtrise cette leçon'}</button></div></div><div><h4>Exemples <small>${l.v || ''}</small></h4><ul class="exs">${l.e.map(exemple).join('')}</ul></div></section>`;
 const avance = () => { const n = LECONS.filter((_, i) => pref.lec?.[i]).length; $('avance').innerHTML = `<label>${n} leçon${n > 1 ? 's' : ''} sur ${LECONS.length}<progress max="${LECONS.length}" value="${n}"></progress></label>`; };
 function pageCours() {
   $('page').innerHTML = `<h1>Cours de tajwid</h1><p class="intro">Une leçon = une règle. Lisez-la, écoutez les exemples, puis entraînez-vous sur la sourate proposée.</p><div id="avance"></div><nav aria-label="Leçons">${LECONS.map((l, i) => `<button data-aller="lec${i}">${i + 1}. ${arTxt(l.t)}</button>`).join('')}</nav><section class="lec" id="signes"><div><h3>Les signes à connaître avant de commencer</h3><p>Les leçons emploient tous ces signes. Revenez ici si vous en oubliez un.</p></div>${cas(SIGNES.map(([c, n, x, l]) => [c, n, x + (l ? ` <small>Leçon ${l}</small>` : ''), '', '']))}</section>${PARTIES.map(([t, d], p) => `<h2>${t}</h2><p class="intro">${d}</p>${LECONS.map((l, i) => l.p === p ? lecon(l, i) : '').join('')}`).join('')}<p class="src">Ce cours suit la lecture de Hafs d’après ʿÂṣim. Il n’a pas été relu par un enseignant : faites corriger votre lecture par quelqu’un.</p>`; avance();
@@ -414,7 +369,7 @@ function pageSubtil() {
   const nu = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064B-\u0670\u06D6-\u06ED\u08F0-\u08F2ʿʾ’']/g, '').replace(/ٱ/g, 'ا');
   $('cher').oninput = e => { const q = nu(e.target.value.trim()); let n = 0; $('page').querySelectorAll('.rub').forEach(r => { let m = 0; const all = nu(r.querySelector('h2').textContent).includes(q); r.querySelectorAll('article,details').forEach(x => { x.hidden = !all && !nu(x.textContent).includes(q); if (!x.hidden) m++; }); r.hidden = !m; n += m; }); $('rien').hidden = n > 0; };
 }
-function peindrePage() { grandir(); clearHL(); remplir($('page')); }
+function peindrePage() { grandir(); remplir($('page')); }
 function aller(v) {
   stop(); hideTip(); if (vue === 'lire') aller.y = scrollY; vue = v; document.body.dataset.vue = v; document.querySelectorAll('[data-onglet]').forEach(b => b.dataset.onglet === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if (v === 'lire') { $('page').innerHTML = ''; repaint(); scrollTo(0, aller.y || 0); return; }

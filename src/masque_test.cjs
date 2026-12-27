@@ -21,13 +21,8 @@ const { chromium } = require('/home/user/app/src/reseau.cjs');
   });
   // bulle au survol
   const bulles = [];
-  for (const e of (await p.$$('#texte .vv .w')).slice(0, 14)) {
-    await e.scrollIntoViewIfNeeded(); const z = await e.boundingBox(); if (!z) continue;
-    for (const f of [.25, .5, .75]) {
-      await p.mouse.move(z.x + z.width * f, z.y + z.height * .4);
-      const t = await p.evaluate(() => { const t = document.getElementById('tip'); return t.hidden ? '' : t.textContent; }); if (t) bulles.push(t);
-    }
-  }
+  for (const k of [0, 2, 5]) { await p.locator('.v .w').nth(k).click(); await p.waitForTimeout(150); const B = p.locator('.tiles button'), n = await B.count();
+    for (let i = 0; i < n; i++) { await p.mouse.move(1, 1); await B.nth(i).hover(); await p.waitForTimeout(30); const t = await p.evaluate(() => { const t = document.getElementById('tip'); return t.hidden ? '' : t.textContent; }); if (t) bulles.push(t); } }
   const kb = bulles.filter(t => /Se lit ici|En continuant|À l’arrêt :|Dans ce mot|ne se prononce pas ici/.test(t));
   console.log(r.n, 'fiches', JSON.stringify(r.ko), '|', bulles.length, 'bulles, calculées :', kb.length, kb.slice(0, 1), err);
   await b.close();

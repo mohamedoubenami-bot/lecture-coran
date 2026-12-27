@@ -6,7 +6,7 @@ if (process.argv[2] === 'faute') { T['112:1'][2][0] = T['112:1'][2][0].replace(/
 (async () => {
   const b = await chromium.launch(), p = await b.newPage(), err = []; p.on('pageerror', e => err.push(e.message));
   const h = fs.readFileSync(R + 'dist/lecture-du-coran.html', 'utf8'), m = '// --- Événements ---'; if (!h.includes(m)) throw 'repère absent';
-  fs.writeFileSync('/tmp/source_test.html', h.replace(m, 'window.__t = { verse, S, REGLE, RULES, segsDe, colorOf, wordsHTML, sourate };' + m));
+  fs.writeFileSync('/tmp/source_test.html', h.replace(m, 'window.__t = { verse, S, REGLE, RULES, segsDe, wordsHTML, sourate };' + m));
   await p.goto('file:///tmp/source_test.html'); await p.waitForSelector('.vv');
   const inv = await p.evaluate(() => [__t.REGLE, Object.fromEntries(Object.entries(__t.RULES).map(([k, r]) => [k, r[1]]))]), ko = {}, mal = (k, x) => (ko[k] ||= []).push(x); let n = 0, balises = 0, seg = 0;
   if (Object.keys(inv[0]).length !== 18 || Object.values(inv[0]).some(r => !(r in inv[1])) || Object.keys(inv[1]).length !== 18) mal('règle sans source', Object.keys(inv[1]));

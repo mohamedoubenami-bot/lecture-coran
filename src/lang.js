@@ -79,12 +79,12 @@ const RULES = {
   lam_shamsiyyah: ['Lâm solaire', 'mu', 'Le lâm de l’article ne se prononce pas : il se fond dans la lettre suivante, qui prend une shadda.', ''],
   silent: ['Lettre muette', 'mu', 'Cette lettre s’écrit mais ne se prononce pas.', ''],
 };
-// Code couleur des mushafs de tajwid imprimés (Dar al-Maʿrifa)
-const GROUPS = { m6: 'Rouge foncé : prolongation obligatoire de 6 temps', m4: 'Rouge vif : prolongation de 4 ou 5 temps', m2: 'Orange : prolongation de 2, 4 ou 6 temps, au choix', m1: 'Jaune doré : prolongation normale de 2 temps', gh: 'Vert : son dans le nez, 2 temps (ghunna, ikhfâʾ, iqlâb, idghâm avec ghunna)', q: 'Bleu clair : rebond (qalqala)', mu: 'Gris : lettre écrite mais non prononcée' };
+// Légende de Quran.com pour ses mots coloriés
+const GROUPS = { m6: 'Prolongation obligatoire de 6 temps', m4: 'Prolongation de 4 ou 5 temps', m2: 'Prolongation de 2, 4 ou 6 temps, au choix', m1: 'Prolongation normale de 2 temps', gh: 'Son dans le nez, 2 temps (ghunna, ikhfâʾ, iqlâb, idghâm avec ghunna)', q: 'Rebond (qalqala)', tf: 'Lettre épaisse (tafkhîm)', mu: 'Lettre écrite mais non prononcée' };
 // Règles nommées sous les mots, même sans couleur propre
 const NAMED = /^(ghunnah|ikhfa|iqlab|idghaam|izhar|qalq|madd_(246|leen|m|6))/;
 // Libellés courts de la légende toujours visible
-const SHORT = { m6: '6 temps', m4: '4 ou 5 temps', m2: '2, 4 ou 6 temps', m1: '2 temps', gh: 'Son dans le nez', q: 'Rebond', mu: 'Non prononcé' };
+const SHORT = { m6: '6 temps', m4: '4 ou 5 temps', m2: '2, 4 ou 6 temps', m1: '2 temps', gh: 'Son dans le nez', q: 'Rebond', tf: 'Lettre épaisse', mu: 'Non prononcé' };
 
 const PERSON = { '1S': ['1re pers. du singulier', 'je', 'moi, mon'], '1P': ['1re pers. du pluriel', 'nous', 'nous, notre'], '2MS': ['2e pers. masc. du singulier', 'tu', 'toi, ton'], '2FS': ['2e pers. fém. du singulier', 'tu', 'toi, ton'], '2D': ['2e pers. du duel', 'vous deux', 'vous deux, votre'], '2MD': ['2e pers. du duel', 'vous deux', 'vous deux, votre'], '2FD': ['2e pers. du duel', 'vous deux', 'vous deux, votre'], '2MP': ['2e pers. masc. du pluriel', 'vous', 'vous, votre'], '2FP': ['2e pers. fém. du pluriel', 'vous', 'vous, votre'], '3MS': ['3e pers. masc. du singulier', 'il', 'lui, le, son'], '3FS': ['3e pers. fém. du singulier', 'elle', 'elle, la, son'], '3D': ['3e pers. du duel', 'eux deux', 'eux deux, leur'], '3MD': ['3e pers. masc. du duel', 'eux deux', 'eux deux, leur'], '3FD': ['3e pers. fém. du duel', 'elles deux', 'elles deux, leur'], '3MP': ['3e pers. masc. du pluriel', 'ils', 'eux, les, leur'], '3FP': ['3e pers. fém. du pluriel', 'elles', 'elles, les, leur'] };
 const GENDER = { M: 'masculin', F: 'féminin', MS: 'masculin singulier', FS: 'féminin singulier', MD: 'masculin duel', FD: 'féminin duel', MP: 'masculin pluriel', FP: 'féminin pluriel' };

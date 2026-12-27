@@ -123,12 +123,14 @@ const blocs = k => (nuit.fat ? [[1, 1, 7]] : []).concat(segs(nuit.prog[k]));
 async function veille(on) { try { if (on) { if (navigator.wakeLock && !N.wl) { N.wl = await navigator.wakeLock.request('screen'); N.wl.addEventListener('release', () => { N.wl = null; }); if (!N.on) N.wl.release(); } } else if (N.wl) await N.wl.release(); } catch { N.wl = null; } }
 document.addEventListener('visibilitychange', () => { if (N.on && !document.hidden) veille(true); });
 async function lireNuit(k) {
-  stop(); hideTip(); N.on = true; N.khatma = false; N.foc = scrollY; X.hidden = false; N.fini = false; theme(); document.documentElement.style.overflow = 'hidden';
+  stop(); hideTip(); N.on = true; try { if (!history.state?.nuit) history.pushState({ nuit: 1 }, ''); } catch {} N.khatma = false; N.foc = scrollY; X.hidden = false; N.fini = false; theme(); document.documentElement.style.overflow = 'hidden';
   try { X.requestFullscreen?.().catch(() => {}); } catch {} veille(true);
   await mushaf(); await Promise.all([document.fonts.load('40px "Hafs"'), document.fonts.load('40px "Amiri Quran"')]); if (N.on) rakaa(k);
 }
-function quitter() { if (!N.on) return; N.on = false; arret(); clearTimeout(N.sc); if (!N.fini) { if (N.ecran === 'defile') pose(); else if (N.bout && performance.now() - N.quand > 20000) marque(N.k); } veille(false); try { if (document.fullscreenElement) document.exitFullscreen(); } catch {} X.hidden = true; X.innerHTML = ''; document.documentElement.style.overflow = ''; nSave(); pageNuit(); scrollTo(0, N.foc); $('page').querySelector('[data-n=rep],[data-n=go]')?.focus(); }
-const cadre = (droite, corps, bas) => { X.innerHTML = `<div class="nh"><span>${nomK(N.k)}</span><span id="nd">${droite}</span>${N.ecran === 'page' ? '' : `<button data-q="trad" aria-pressed="${nuit.tr}">Traduction</button>`}<button data-q="coul">Couleurs</button><button data-q="quit">Quitter</button>${nuit.barre ? '<div class="rst"><div class="nj"><i id="nrb"></i></div><span id="nrt"></span></div>' : ''}</div>${corps}<div class="nb">${bas}</div>`; };
+// Le bouton « retour » de la tablette ramène aussi au menu
+addEventListener('popstate', () => quitter(true));
+function quitter(r) { if (!N.on) return; N.on = false; if (r !== true) try { if (history.state?.nuit) history.back(); } catch {} arret(); clearTimeout(N.sc); if (!N.fini) { if (N.ecran === 'defile') pose(); else if (N.bout && performance.now() - N.quand > 20000) marque(N.k); } veille(false); try { if (document.fullscreenElement) document.exitFullscreen(); } catch {} X.hidden = true; X.innerHTML = ''; document.documentElement.style.overflow = ''; nSave(); pageNuit(); scrollTo(0, N.foc); $('page').querySelector('[data-n=rep],[data-n=go]')?.focus(); }
+const cadre = (droite, corps, bas) => { X.innerHTML = `<div class="nh"><button data-q="quit" class="f">← Menu</button><span class="nlieu">${nomK(N.k)}</span><span id="nd">${droite}</span>${N.ecran === 'page' ? '' : `<button data-q="trad" aria-pressed="${nuit.tr}">Traduction</button>`}<button data-q="coul">Couleurs</button>${nuit.barre ? '<div class="rst"><div class="nj"><i id="nrb"></i></div><span id="nrt"></span></div>' : ''}</div>${corps}<div class="nb">${bas}</div>`; };
 function rakaa(k, bout) { // bout : ouvrir la rakʿa sur sa dernière page ou son dernier verset
   clearTimeout(N.sc); arret(); X.classList.remove('fp'); N.k = k; nuit.pos = k; nSave(); N.fini = false; N.ecran = nuit.mode; N.i = 0;
   if (nuit.mode === 'page') { N.pp = [...(nuit.fat ? [[[1, 1, 7]]] : []), segs(nuit.prog[k])].flatMap(G => { const o = [], d = G[0], f = G.at(-1), z = MU.pg[f[0] + ':' + f[2]]; for (let p = MU.pg[d[0] + ':' + d[1]]; p <= z; p++) o.push([p, G]); return o; }); if (bout) N.i = N.pp.length - 1; vPage(); }
@@ -168,7 +170,7 @@ const arrive = () => !!N.stop && haut() >= N.stop[N.k] - 3;
 // Le passage en cours est celui dont le trait n'est pas encore dépassé
 function suivreD() {
   const y = haut(); let k = N.stop.findIndex(x => y <= x + 3); if (k < 0) k = N.stop.length - 1;
-  if (k !== N.k) { N.k = k; nuit.pos = k; nSave(); X.querySelector('.nh span').textContent = nomK(k); $('nd').innerHTML = titreP(); resteD(); } etatD();
+  if (k !== N.k) { N.k = k; nuit.pos = k; nSave(); X.querySelector(".nlieu").textContent = nomK(k); $('nd').innerHTML = titreP(); resteD(); } etatD();
 }
 function etatD() { const a = arrive(), j = $('njeu'), t = $('nterm'); X.classList.toggle('fp', a && !N.go); if (j) j.textContent = N.go ? 'Pause' : a && derniere() ? 'Terminer' : 'Lecture'; if (t) t.hidden = !(a && derniere()); }
 function pose() { const k = haut() >= N.stop[N.k] - 3 ? N.k : N.k - 1; if (k >= 0) marque(k); }
@@ -216,7 +218,7 @@ function parts(s, a) { // découpe un verset long en morceaux qui tiennent à l'
 function vGrand() {
   const [s, a] = N.vs[N.i];
   if (!X.querySelector('.gv')) cadre('', '<div class="nz gv" id="nz" tabindex="-1"><div lang="ar" dir="rtl"></div></div>', '<button data-q="av" class="f">Suite</button><div class="nv"><button data-q="pt" aria-label="Réduire le texte">A−</button><button data-q="gr" aria-label="Agrandir le texte">A+</button></div><button data-q="re">Retour</button>');
-  const m = $('nz').firstChild, fs = Math.min(nuit.fg * 1.15, $('nz').clientWidth * .13); m.style.fontSize = fs + 'px'; X.style.setProperty('--sm', sens(fs) + 'px'); $('nd').textContent = `${S[s - 1][1]}, verset ${a}, partie 1 sur 9`; m.className = ''; const P = parts(s, a); N.n = P.length; if (N.c < 0 || N.c >= P.length) N.c = P.length - 1; m.innerHTML = P[N.c]; N.quand = performance.now(); N.bout = N.i === N.vs.length - 1 && N.c === P.length - 1; m.className = N.bout ? 'gf' : ''; X.querySelector('.nh span').textContent = nomK(N.k);
+  const m = $('nz').firstChild, fs = Math.min(nuit.fg * 1.15, $('nz').clientWidth * .13); m.style.fontSize = fs + 'px'; X.style.setProperty('--sm', sens(fs) + 'px'); $('nd').textContent = `${S[s - 1][1]}, verset ${a}, partie 1 sur 9`; m.className = ''; const P = parts(s, a); N.n = P.length; if (N.c < 0 || N.c >= P.length) N.c = P.length - 1; m.innerHTML = P[N.c]; N.quand = performance.now(); N.bout = N.i === N.vs.length - 1 && N.c === P.length - 1; m.className = N.bout ? 'gf' : ''; X.querySelector(".nlieu").textContent = nomK(N.k);
   $('nd').innerHTML = `${esc(S[s - 1][1])}, ${a ? 'verset ' + a : 'basmala'}${P.length > 1 ? `, partie ${N.c + 1} sur ${P.length}` : ''}`; X.querySelector('[data-q=re]').disabled = !N.i && !N.c && !N.k; X.querySelector('[data-q=av]').textContent = N.bout ? apres() : 'Suite'; resteV();
 }
 const resteV = () => { if (!nuit.barre) return; const W = N.vs.map(([s, a]) => a ? mots(s, a, a) : 4), som = A => A.reduce((x, y) => x + y, 0); reste(som(W.slice(N.i)) - W[N.i] * N.c / N.n, N.vs.slice(N.i).filter(x => x[1]).length, som(W)); };
@@ -233,7 +235,7 @@ function marque(k) { // passages lus jusqu'à k compris
   for (let i = nuit.fait; i <= k; i++) { const p = nuit.prog[i]; if (!p[3]) { const [s, , b] = segs(p).at(-1); nuit.ici = gi(s, b) + 1; if (nuit.ici >= FIN) { nuit.ici = 7; nuit.tours++; N.khatma = true; } } nuit.fait = i + 1; nuit.quand = Date.now(); }
   nuit.pos = k + 1 < nuit.prog.length ? k + 1 : 0; nSave();
 }
-function finNuit() { marque(N.k); arret(); clearTimeout(N.sc); N.fini = true; X.classList.remove('fp'); X.innerHTML = `<div class="nh"><span>${nuit.prog.length} rakʿât</span><span></span><button data-q="quit">Quitter</button></div><div class="nz ni"><h2>${N.khatma ? 'Vous avez terminé le Coran' : 'Nuit terminée'}</h2><p>La prochaine nuit commence à ${nomS(vers(nuit.ici)[0])}, verset ${vers(nuit.ici)[1]}.</p></div><div class="nb gd"><button class="f" data-q="demain">Voir la prochaine nuit</button><button data-q="rev">Revenir au texte</button></div>`; }
+function finNuit() { marque(N.k); arret(); clearTimeout(N.sc); N.fini = true; X.classList.remove('fp'); X.innerHTML = `<div class="nh"><button data-q="quit" class="f">← Menu</button><span class="nlieu">${nuit.prog.length} rakʿât</span><span></span></div><div class="nz ni"><h2>${N.khatma ? 'Vous avez terminé le Coran' : 'Nuit terminée'}</h2><p>La prochaine nuit commence à ${nomS(vers(nuit.ici)[0])}, verset ${vers(nuit.ici)[1]}.</p></div><div class="nb gd"><button class="f" data-q="demain">Voir la prochaine nuit</button><button data-q="rev">Revenir au texte</button></div>`; }
 const suivante = () => { if (performance.now() - N.quand < 800) return; marque(N.k); derniere() ? finNuit() : rakaa(N.k + 1); }; // 800 ms : un double toucher ne saute pas le trait
 const taille = d => { const k = N.ecran === 'defile' ? 'fd' : 'fg'; nuit[k] = Math.min(140, Math.max(26, nuit[k] + d)); nSave(); if (N.ecran === 'defile') caleDefile(); else { N.c = 0; vGrand(); } };
 const vitesse = d => { nuit.wpm = Math.min(150, Math.max(20, nuit.wpm + d)); nSave(); figer(); $('nw').textContent = nuit.wpm + ' mots/min'; resteD(); };

@@ -37,8 +37,17 @@ const colorOf = l => { for (const g of ['m6', 'm4', 'm2', 'gh', 'q', 'm1', 'mu',
 
 // --- Couleurs : CSS Highlights, qui ne casse pas l'attache des lettres ---
 const HL = {}; if (self.CSS && CSS.highlights && self.Highlight) for (const g in GROUPS) CSS.highlights.set(g, HL[g] = new Highlight());
-function paint(node, letters) { if (!HL.mu) return; for (const l of letters) { const g = colorOf(l); if (!g || l.stop) continue; const r = new Range(); r.setStart(node, l.i); r.setEnd(node, l.j); HL[g].add(r); } }
-const clearHL = () => { for (const g in HL) HL[g].clear(); };
+// Navigateur sans CSS Highlights : le mot garde son texte intact, seule son encre est peinte par un dégradé calé sur chaque lettre
+const peints = new Set();
+function encre(node, letters) {
+  const e = node.parentElement, B = e.getBoundingClientRect(); if (!B.width) return; const L = [];
+  for (const l of letters) { const g = colorOf(l); if (!g || l.stop) continue; const r = new Range(); r.setStart(node, l.i); r.setEnd(node, l.j); const q = r.getBoundingClientRect(); if (q.width) L.push([(q.left - B.left) / B.width * 100, (q.right - B.left) / B.width * 100, g]); }
+  if (!L.length) return; L.sort((a, b) => a[0] - b[0]);
+  const bande = (base, f) => { let p = 0; const o = []; for (const [a, b, g] of L) { const x = Math.max(a, p); if (b <= x) continue; o.push(`${base} ${p}% ${x}%`, `${f(g)} ${x}% ${b}%`); p = b; } o.push(`${base} ${p}% 100%`); return `linear-gradient(90deg,${o.join(',')})`; };
+  e.style.backgroundImage = `${bande('var(--ink)', g => `var(--${g})`)}, ${bande('transparent', g => `var(--${g}b)`)}`; e.style.webkitBackgroundClip = e.style.backgroundClip = 'text, border-box'; e.style.webkitTextFillColor = 'transparent'; peints.add(e);
+}
+function paint(node, letters) { if (!HL.mu) return encre(node, letters); for (const l of letters) { const g = colorOf(l); if (!g || l.stop) continue; const r = new Range(); r.setStart(node, l.i); r.setEnd(node, l.j); HL[g].add(r); } }
+const clearHL = () => { peints.forEach(e => { e.style.backgroundImage = e.style.webkitBackgroundClip = e.style.backgroundClip = ''; e.style.webkitTextFillColor = ''; }); peints.clear(); for (const g in HL) HL[g].clear(); };
 let bigR = [];
 const seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { seen.unobserve(e.target); paintVerse(e.target); } }, { rootMargin: '600px' });
 // Règles à nommer sous le mot (les plus fréquentes, 2 temps, muettes et épaisses, restent en couleur seule)
@@ -295,7 +304,7 @@ ${main.t.LEM ? `<div class="sg"><i lang="ar">${esc(main.t.LEM)}</i><div><b>Forme
   document.querySelectorAll(`.vv[data-s="${s}"][data-a="${a}"] .w[data-k="${k}"]`).forEach(e => e.classList.add('sel'));
   bigPaint(); one(); if (root) family(root);
 }
-function bigPaint() { for (const [g, r] of bigR) HL[g].delete(r); bigR = []; if (!HL.mu || !pref.tj || !$('big')) return; const v = verse(cur.s, cur.a), n = $('big').firstChild.firstChild; for (const l of v.all) if (l.w === cur.k && !l.stop) { const g = colorOf(l); if (g) { const r = new Range(); r.setStart(n, l.i); r.setEnd(n, l.j); HL[g].add(r); bigR.push([g, r]); } } }
+function bigPaint() { for (const [g, r] of bigR) HL[g].delete(r); bigR = []; if (!pref.tj || !$('big')) return; const v = verse(cur.s, cur.a), n = $('big').firstChild.firstChild; if (!HL.mu) return paint(n, v.all.filter(l => l.w === cur.k)); for (const l of v.all) if (l.w === cur.k && !l.stop) { const g = colorOf(l); if (g) { const r = new Range(); r.setStart(n, l.i); r.setEnd(n, l.j); HL[g].add(r); bigR.push([g, r]); } } }
 function one() {
   const { s, a, k, l, m } = cur, v = verse(s, a), L = v.L, word = v.words[k], letters = v.all.filter(x => x.w === k), i = letters.indexOf(l);
   $('det').querySelectorAll('.tiles button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i && b.dataset.m === m));
@@ -344,6 +353,13 @@ $('sourate').onchange = e => show(+e.target.value);
 $('verset').onchange = e => { const a = Math.max(1, Math.min(S[pref.s - 1][4].length, +e.target.value || 1)); stop(); mark(a, true); };
 $('recit').innerHTML = RECIT.map(r => `<option value="${r[0]}">${esc(r[1])}</option>`).join(''); $('recit').value = pref.rec;
 $('recit').onchange = e => { const p = playing; stop(); pref.rec = e.target.value; save(); prep(pref.rec); if (p) playVerse(pref.a); };
+// Couleurs de l'écran : celles de l'appareil tant qu'aucun choix n'est fait
+const teinte = () => { const c = document.documentElement.dataset.c; document.querySelectorAll('.tc button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === c)); };
+document.querySelectorAll('.tc button').forEach(b => b.onclick = () => { document.documentElement.dataset.c = pref.th = b.dataset.c; save(); teinte(); }); teinte();
+matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change', e => { if (!pref.th) { document.documentElement.dataset.c = e.matches ? 'nuit' : 'blanc'; teinte(); } });
+// Retour au menu, visible dès qu'on a descendu la page
+addEventListener('scroll', () => { const h = $('haut'); h.hidden = scrollY < 500; if (!h.hidden) h.style.bottom = document.querySelector('footer.pl').offsetHeight + 14 + 'px'; }, { passive: true });
+$('haut').onclick = () => { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); document.querySelector('[aria-current=page]').focus({ preventScroll: true }); };
 for (const k of ['tj', 'nr', 'g', 'p', 'fr']) $('t-' + k).onclick = () => { pref[k] = !pref[k]; modes(); if (k === 'tj') repaint(); };
 $('plus').onclick = () => { pref.fs = Math.min(64, pref.fs + 4); modes(); }; $('moins').onclick = () => { pref.fs = Math.max(24, pref.fs - 4); modes(); };
 for (const k of ['vit', 'rep', 'pau']) { $(k).value = pref[k]; $(k).onchange = e => { pref[k] = e.target.value; save(); if (k === 'vit') au.playbackRate = +pref.vit; }; }
@@ -382,7 +398,7 @@ function pageSubtil() {
   const nu = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064B-\u0670\u06D6-\u06ED\u08F0-\u08F2ʿʾ’']/g, '').replace(/ٱ/g, 'ا');
   $('cher').oninput = e => { const q = nu(e.target.value.trim()); let n = 0; $('page').querySelectorAll('.rub').forEach(r => { let m = 0; const all = nu(r.querySelector('h2').textContent).includes(q); r.querySelectorAll('article,details').forEach(x => { x.hidden = !all && !nu(x.textContent).includes(q); if (!x.hidden) m++; }); r.hidden = !m; n += m; }); $('rien').hidden = n > 0; };
 }
-function peindrePage() { grandir(); clearHL(); if (!HL.mu) return; $('page').querySelectorAll('[data-ex]').forEach(b => { const [s, a, k] = b.dataset.ex.split(',').map(Number), v = verse(s, a); b.querySelectorAll('span>span').forEach((e, i) => paint(e.firstChild, v.all.filter(l => l.w === k + i))); }); }
+function peindrePage() { grandir(); clearHL(); $('page').querySelectorAll('[data-ex]').forEach(b => { const [s, a, k] = b.dataset.ex.split(',').map(Number), v = verse(s, a); b.querySelectorAll('span>span').forEach((e, i) => paint(e.firstChild, v.all.filter(l => l.w === k + i))); }); }
 function aller(v) {
   stop(); hideTip(); if (vue === 'lire') aller.y = scrollY; vue = v; document.body.dataset.vue = v; document.querySelectorAll('[data-onglet]').forEach(b => b.dataset.onglet === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if (v === 'lire') { $('page').innerHTML = ''; repaint(); scrollTo(0, aller.y || 0); return; }

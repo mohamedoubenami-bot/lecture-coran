@@ -23,7 +23,8 @@ const timing = async r => times[r] ||= RECIT.find(x => x[0] === r)[2] ? load('d-
 const inlOf = a => { const o = new Set(); a[4].forEach((m, k) => { for (let i = 1; i < m.length; i += 2) if (/\|INL/.test(TAGS[m[i]])) o.add(k); }); return o; };
 const cache = new Map();
 // Verset 0 : la basmala telle que la source l'écrit en tête de cette sourate (95 et 97 diffèrent de 1:1)
-const brut = (s, a) => a ? S[s - 1][4][a - 1] : [Q.b[s] || S[0][4][0][0], ...S[0][4][0].slice(1)], basDe = s => Q.b[s] ? [s, 0] : [1, 1];
+const basm = s => { const v = S[0][4][0], b = Q.b[s]; if (!b) return v; const m = v[4][0].slice(), w = b.split(' ')[0]; m[0] = w.slice(0, w.length - m.filter((_, i) => i && i % 2 === 0).join('').length); return [b, ...v.slice(1, 4), [m, ...v[4].slice(1)]]; };
+const brut = (s, a) => a ? S[s - 1][4][a - 1] : basm(s), basDe = s => Q.b[s] ? [s, 0] : [1, 1];
 function verse(s, a) { // mots, lettres analysées
   const key = s + ':' + a; if (cache.has(key)) return cache.get(key);
   const d = brut(s, a), words = d[0].split(' '), all = analyse(words, inlOf(d)), o = { d, words, all, L: all.filter(l => !l.stop) };

@@ -76,3 +76,5 @@ for f in sorted(os.listdir('/tmp/src/qa')):
       so.append(e)
     o.append(so)
   print(f,'sans minutage',miss,'groupés',multi);dump('t_'+f[:-5],o)
+
+# puis : python3 src/morceaux.py (morceaux de la grammaire découpés dans le mot source)

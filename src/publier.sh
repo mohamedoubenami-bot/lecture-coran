@@ -1,7 +1,7 @@
 #!/bin/bash
 # Mise en ligne. S'arrête si un seul caractère du Coran affiché diffère de la source.
 set -e
-cd /home/user/app; python3 src/build.py; node src/coherence_test.js; node src/aff_test.js; node src/texte_test.cjs
+cd /home/user/app; python3 src/build.py; node src/coherence_test.js; node src/aff_test.js; node src/texte_test.cjs; node src/masque_test.cjs
 P=/mnt/project-files/application-coran; G=/home/user/lecture-coran; mkdir -p $P/code/build
 cp dist/lecture-du-coran.html $P/; cp src/* $P/code/src/; cp src/* $G/src/; cp build/source.json build/amiri-quran.woff2 build/UthmanicHafs1Ver18.woff2 build/qpc_hafs.json $P/code/build/
 python3 src/tete.py; cp dist/version.txt $G/; cp $G/index.html $P/site-git/index.html

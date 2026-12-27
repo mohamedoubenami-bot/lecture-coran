@@ -63,7 +63,7 @@ function repaint() { clearHL(); document.querySelectorAll('.vv').forEach(e => { 
 const lettres = (v, k) => v.all.filter(l => l.w === k && !l.cache); // lettres visibles d'un mot
 const mots1 = (s, a, i = 0, j = 1e4) => { const x = affiche(brut(s, a)); return x.t.slice(i, j).map((w, k) => w + (i + k + 1 < Math.min(j, x.t.length) ? x.s[i + k] : '')).join(''); };
 const gloss = (d, k) => d[3][k];
-const wordsHTML = (s, a) => { const d = brut(s, a), x = affiche(d); return `<p class="ar vv" lang="ar" data-s="${s}" data-a="${a}">` + x.t.map((w, k) => `<span class="w" role="button" tabindex="0" data-k="${k}"><span>${esc(w)}</span><small class="ph" lang="ar-Latn">${esc(d[2][k])}</small><small class="gl">${esc(gloss(d, k))}</small></span>` + x.s[k]).join('') + (a ? `<span class="fv">${x.f}</span>` : '') + '</p>'; };
+const wordsHTML = (s, a) => { const d = brut(s, a), x = affiche(d); return `<p class="ar vv" lang="ar" data-s="${s}" data-a="${a}">` + x.t.map((w, k) => `<span class="w" role="button" tabindex="0" data-k="${k}"><span>${esc(w)}</span><small class="ph" lang="ar-Latn">${esc(phonDe(d, k))}</small><small class="gl">${esc(gloss(d, k))}</small></span>` + x.s[k]).join('') + (a ? `<span class="fv">${x.f}</span>` : '') + '</p>'; };
 // Boutons d'un verset : une icône, et son nom pour l'infobulle et les lecteurs d'écran
 const ICO = { play: ['Écouter ce verset', '<path d="M8 5l11 7-11 7z" fill="currentColor"/>'], rec: ['M’enregistrer', '<g class="mic"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></g><rect class="stp" x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/>'], lu: ['Je sais le lire', '<path d="M5 12.5l4.5 4.5L19 7.5"/>'], rev: ['À revoir', '<path d="M7 4h10v16l-5-4-5 4z"/>'] };
 const btnV = (t, on) => `<button data-do="${t}" title="${ICO[t][0]}" aria-label="${ICO[t][0]}"${on === undefined ? '' : ` aria-pressed="${on}"`}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[t][1]}</svg></button>`;
@@ -163,8 +163,6 @@ async function playWord(s, a, k, rate, z = k) { // z : dernier mot
 }
 wa.onerror = () => wa.src !== VIDE && fail();
 // Voix de synthèse arabe de l'appareil, pour une syllabe isolée
-let arVoice = null; const voices = () => { arVoice = self.speechSynthesis?.getVoices().find(v => /^ar/i.test(v.lang)) || null; }; voices(); if (self.speechSynthesis) speechSynthesis.onvoiceschanged = voices;
-const say = t => { stop(); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = arVoice; u.lang = arVoice.lang; u.rate = .6; speechSynthesis.speak(u); };
 
 // --- Enregistrement de sa voix ---
 let mr = null; const takes = {};
@@ -237,8 +235,6 @@ function open(s, a, k, ev, node) {
 }
 // Signe montré seul, sur un trait d'appui : recopié du mot s'il vient d'un verset, sinon dans le code de la même police
 const tileMark = c => 'ـ' + (c === '\u0622' ? '\u0653' : DE_CLE[c] || c), signe = (l, x, v) => (x.m === '\u0622' ? 'أ' : 'ـ') + v.aff.t[l.w].slice(x.i, x.i + x.n), leSigne = (l, m) => l.d.find(x => x.m === m);
-const segsDe = (v, k) => { const S1 = describe(v.d[4][k], TAGS), T = v.L.filter(l => l.w === k); couper(T, v.aff.t[k], v.words[k], S1).forEach((t, i) => { S1[i].vu = t; S1[i].mq = `⟦${t}⟧`; }); return S1; };
-const marq = t => t.replace(/⟦([^⟧]*)⟧/g, '<bdi lang="ar" class="q">$1</bdi>'); // morceau de verset cité dans une phrase
 // Sens d'un tanwin selon la façon dont il est dessiné
 const tanNote = (l, m) => !TANWIN.includes(m) ? '' : leSigne(l, m)?.dec ? ' Ses deux traits sont décalés : le « n » n’est pas prononcé clairement, il se cache ou se fond dans la lettre suivante.' : leSigne(l, m)?.iq ? ' Il s’écrit ici avec une seule voyelle et un petit mîm : le « n » se change en « m » devant un bâʾ.' : ' Ses deux traits sont l’un au-dessus de l’autre : le « n » se prononce clairement.';
 const cap = t => t[0].toUpperCase() + t.slice(1);
@@ -257,9 +253,8 @@ const LA_RULE = 'On lit de droite à gauche : le lâm toujours en premier, l’a
 const laFig = () => `<div class="la">${[['1', 'lâm', 'à droite', 'x1'], ['2', 'alif', 'à gauche', 'x2']].map(([n, t, d, c]) => `<div><i class="${c}" lang="ar">لا</i><span><b>${n}. ${t}</b><br>trait ${d}</span></div>`).join('')}</div>`;
 function laPaint() { if (!CSS.highlights || !self.Highlight) return; const H = new Highlight(); document.querySelectorAll('.la i').forEach(e => { const r = new Range(), o = e.className === 'x1' ? 1 : 0; r.setStart(e.firstChild, o); r.setEnd(e.firstChild, o + 1); H.add(r); }); CSS.highlights.set('pale', H); }
 function laHTML(l, letters, L) {
-  const p = lamAlif(l, letters); if (!p) return ''; const a = soundOf(p.lam, L), h = p.h && soundOf(p.h, L), b = soundOf(p.alif, L);
-  const what = p.alif.dans ? `le lâm (« ${a} »), puis l’alif, qui porte ici une hamza suivie d’un « â » (« ${h} »)` : p.h ? `le lâm (« ${a} »), puis la hamza posée entre les deux${h ? ` (« ${h} »)` : ''}, que l’alif allonge` : p.alif.b !== 'ا' && b ? `le lâm (« ${a} »), puis l’alif, qui porte ici une hamza (« ${b} »)` : p.alif.mute || !/[âà]/.test(a || '') ? `le lâm (« ${a} »). L’alif est écrit, mais il ne se prononce pas ${p.alif.b === 'ا' && !/[۟۠]/.test(p.alif.m) ? 'quand on continue. Si on s’arrête, on l’entend : le « a » devient long' : 'ici'}` : `« ${a} » : le lâm donne « l », et l’alif allonge le « a »`;
-  return `<h4>Lâm-alif : quel trait est quelle lettre ?</h4><p>Regardez le <b>haut</b> des deux traits. ${LA_RULE}</p>${laFig()}<p><b>Dans ce mot :</b> ${what}.</p>`;
+  const p = lamAlif(l, letters); if (!p) return '';
+  return `<h4>Lâm-alif : quel trait est quelle lettre ?</h4><p>Regardez le <b>haut</b> des deux traits. ${LA_RULE}</p>${laFig()}`;
 }
 // --- Bulle au passage de la souris ---
 const tip = $('tip'), ring = $('ring'); let tipKey = '';
@@ -268,45 +263,33 @@ function brief(l, m, L, v) { // nom et sens en quelques mots
   const names = l.r.filter(r => RULES[r]).map(r => RULES[r]);
   if (l.stop) return [cap(STOPS[l.b][0]), GUIDE[l.b].b, tileMark(l.b), []];
   if (m) { const M = MARKS[m]; return [`${cap(M[0])} ${M[1]}`, (GUIDE[m]?.b || M[2]) + tanNote(l, m), signe(l, leSigne(l, m), v), TANWIN.includes(m) || m === A.MADDA || m === A.SUKUN || m === A.SHADDA || m === A.MEEM_UP || m === A.MEEM_LOW ? l.r.filter(r => RULES[r] && NAMED.test(r)).map(r => RULES[r]) : []]; }
-  const N = LETTERS[l.b] || ['lettre'], s = soundOf(l, L); return [cap(N[0]), GUIDE[l.b] && !l.mute ? GUIDE[l.b].b : s ? `Se lit ici « ${s} ».` : 'S’écrit, mais ne se prononce pas ici.', l.c, names];
+  const N = LETTERS[l.b] || ['lettre', '', '', '']; return [cap(N[0]), GUIDE[l.b] ? GUIDE[l.b].b : N[3], l.c, names];
 }
-// Encadré « fin du mot »
-function endHTML(v, k) {
-  const f = ending(v.all, v.L, k, v.words); if (!f || (f.stop === f.written && (f.last || f.go === f.written) && !/n »/.test(f.gwhy))) return '';
-  const row = (t, s, w) => `<div><dt>${t}</dt><dd><b class="snd">« ${esc(s)} »</b><br>${w}</dd></div>`, st = row(f.last ? 'Si vous vous arrêtez ici (fin du verset)' : 'Si vous vous arrêtez ici', f.stop, f.why), go = f.last ? '' : row(`Si vous continuez avec <bdi lang="ar" class="nx">${esc(v.aff.t[k + 1])}</bdi>, sans vous arrêter`, f.join || f.go, f.gwhy);
-  return `<div class="card fin"><h3>Fin du mot : ce que vous entendez</h3><p>Écrit : « ${esc(f.written)} »</p><dl>${f.last ? st : go + st}</dl>${f.stop !== f.written ? '<p>Pourquoi : en arabe, on ne s’arrête pas sur une voyelle brève ni sur un tanwin. La fin du mot est écrite pour la liaison.</p>' : ''}</div>`;
-}
-const endShort = (v, k, l) => { const f = ending(v.all, v.L, k, v.words); return f && f.e === l && (f.stop !== f.written || (f.go && f.go !== f.written)) ? ` ${f.last ? '' : `En continuant : « ${f.join || f.go} ». `}À l’arrêt : « ${f.stop} ».` : ''; };
-// Même chose, avec la raison, pour la lettre finale ou son signe
-const endLong = (v, k, l) => { if (!endShort(v, k, l)) return ''; const f = ending(v.all, v.L, k, v.words); return (f.last ? '' : `<b>Si vous continuez : « ${esc(f.join || f.go)} ».</b> ${f.gwhy}<br>`) + `<b>Si vous vous arrêtez : « ${esc(f.stop)} ».</b> ${f.why}`; };
 function hover(e) {
   if (e.pointerType !== 'mouse') return; const big = e.target.closest?.('#big'), w = big ? null : e.target.closest?.('.w'); if (!big && !w) return hideTip();
   const p = w?.parentElement, s = big ? cur.s : +p.dataset.s, a = big ? cur.a : +p.dataset.a, k = big ? cur.k : +w.dataset.k, v = verse(s, a), node = (big || w).firstChild.firstChild, h = hit(node, v.aff.t[k], lettres(v, k), e.clientX, e.clientY, true);
   if (!h) return hideTip(); const id = [!!big, s, a, k, h.l.i, h.m].join(); if (id === tipKey) return; tipKey = id;
   const [t, d, sym, rs] = brief(h.l, h.m, v.L, v), la = lamAlif(h.l, lettres(v, k));
-  tip.innerHTML = `<i lang="ar">${esc(sym)}</i><div><b>${esc(t)}</b><p>${esc(d + (h.l.b === 'ٱ' && !h.m && departDe(v, k)?.v ? ` Dans ce mot, dites alors « ${departDe(v, k).son} ».` : '') + endShort(v, k, h.l))}</p>${la && !h.m && la.me !== 'h' ? `<p><b>${la.me === 'lam' ? 'Trait de droite dans لا : il se lit en premier.' : 'Trait de gauche dans لا : il vient après le lâm.'}</b></p>` : ''}${rs.map(r => `<p class="rl"><span class="dot" style="--c:var(--${r[1] || 'line'})"></span><span><b>${r[0]}</b>${r[3] ? `, ${r[3]}` : ''}</span></p>`).join('')}${GUIDE[h.m || h.l.b] || la && !h.m ? '<p class="cl">Cliquez pour l’explication complète</p>' : ''}</div>`;
+  tip.innerHTML = `<i lang="ar">${esc(sym)}</i><div><b>${esc(t)}</b><p>${esc(d)}</p>${la && !h.m && la.me !== 'h' ? `<p><b>${la.me === 'lam' ? 'Trait de droite dans لا : il se lit en premier.' : 'Trait de gauche dans لا : il vient après le lâm.'}</b></p>` : ''}${rs.map(r => `<p class="rl"><span class="dot" style="--c:var(--${r[1] || 'line'})"></span><span><b>${r[0]}</b>${r[3] ? `, ${r[3]}` : ''}</span></p>`).join('')}${GUIDE[h.m || h.l.b] || la && !h.m ? '<p class="cl">Cliquez pour l’explication complète</p>' : ''}</div>`;
   tip.hidden = false; const b = h.box || { x: e.clientX, y: e.clientY, w: 1, h: 1 }, T = tip.getBoundingClientRect(), W = document.documentElement.clientWidth;
   tip.style.left = Math.max(8, Math.min(W - T.width - 8, b.x + b.w / 2 - T.width / 2)) + 'px'; tip.style.top = (b.y - T.height - 14 > 4 ? b.y - T.height - 14 : b.y + b.h + 14) + 'px';
   ring.hidden = !h.box; ring.style.cssText = `left:${b.x - 4}px;top:${b.y - 4}px;width:${b.w + 8}px;height:${b.h + 8}px`;
 }
 document.addEventListener('pointermove', hover); document.addEventListener('scroll', hideTip, true); document.addEventListener('pointerdown', hideTip); document.documentElement.addEventListener('pointerleave', hideTip);
-// Voyelle à dire sur un ٱ quand on commence par le mot
-const departDe = (v, k) => depart(v.words[k], TAGS[v.d[4][k][1]] || '');
-const departHTML = (v, k) => { const r = departDe(v, k); return !r ? '' : r.v ? `<b>Dites « ${r.son} ».</b> ${r.why}<br>Si vous continuez depuis le mot d’avant, cet alif ne s’entend pas.` : r.why; };
-const phonDe = (v, k) => { const t = v.d[2][k], r = v.words[k].replace(/^۞\s*/, '')[0] === 'ٱ' && /^[aiu]/.test(t) ? departDe(v, k) : null; return r?.v ? r.v.replace('ou', 'u') + t.slice(1) : t; }; // la translittération se trompe sur 34 débuts de mots
+// Phonétique du mot : celle de Quran.com, telle quelle. Sur 34 débuts de mots en ٱ elle contredit la règle : on ne montre alors rien.
+const phonDe = (d, k) => { const t = d[2][k], w = d[0].split(' ')[k].replace(/^۞\s*/, ''); if (w[0] !== 'ٱ' || !/^[aiu]/.test(t)) return t; const r = depart(w, TAGS[d[4][k][1]] || ''); return r?.v && r.v.replace('ou', 'u') !== t[0] ? '' : t; };
 function detail() {
-  const { s, a, k } = cur, v = verse(s, a), d = v.d, letters = lettres(v, k), segs = segsDe(v, k), root = segs.map(x => x.t.ROOT).find(Boolean), main = segs.find(x => x.t.stem) || segs[0], vf = main.t.VF && main.kind === 'verb' ? FORMS[main.t.VF] : null;
-  $('det').innerHTML = `<div><div class="big" lang="ar" id="big"><span>${esc(v.aff.t[k])}</span></div><p class="gloss">${esc(gloss(d, k))}</p><p class="phon" lang="ar-Latn">${esc(phonDe(v, k))}</p>
-<div class="row"><button class="btn" id="w1">Écouter le mot</button><button class="btn s" id="w2">Lentement</button></div><p id="snd" role="status"></p>${endHTML(v, k)}</div>
+  const { s, a, k } = cur, v = verse(s, a), d = v.d, letters = lettres(v, k);
+  $('det').innerHTML = `<div><div class="big" lang="ar" id="big"><span>${esc(v.aff.t[k])}</span></div><p class="gloss">${esc(gloss(d, k))}</p><p class="phon" lang="ar-Latn">${esc(phonDe(d, k))}</p>
+<div class="row"><button class="btn" id="w1">Écouter le mot</button><button class="btn s" id="w2">Lentement</button></div><p id="snd" role="status"></p></div>
 <div><h2>Lettres et signes</h2><div class="tiles">${letters.map((l, i) => l.dans ? '' : `<div class="tile"><button lang="ar" data-i="${i}" data-m="">${esc(l.stop && l.b !== '۞' && l.b !== '۩' ? tileMark(l.b) : l.c)}</button>${l.d.filter(x => x.m).map(x => `<button lang="ar" data-i="${i}" data-m="${x.m}" aria-label="${esc((MARKS[x.m] || ['signe'])[0])}">${signe(l, x, v)}</button>`).join('')}</div>`).join('')}</div><div id="un" class="card" aria-live="polite"></div></div>
-<div><h2>Grammaire</h2>${segs.map(x => `<div class="sg"><i lang="ar" class="q">${esc(x.vu)}</i><div><b>${esc(x.name)}</b>${x.d.length ? '<br>' + esc(x.d.join(', ')) : ''}</div></div>`).join('')}
-${main.t.LEM ? `<div class="sg"><i lang="ar">${esc(main.t.LEM)}</i><div><b>Forme du dictionnaire</b>${vf ? `<br>verbe de forme ${vf[0]}, modèle <span lang="ar">${vf[1]}</span>` : ''}</div></div>` : ''}${root ? `<div class="sg"><i lang="ar">${esc([...root].join(' '))}</i><div><b>Racine</b><br><span id="nocc"></span></div></div><div class="occ" id="occ"></div>` : ''}
+<div><h2>Grammaire</h2><p>Masquée pour l’instant. Elle reviendra quand elle sera reprise d’une source vérifiée.</p>
 <p class="src">Sourate ${s}, ${a ? `verset ${a}` : 'basmala'}, mot ${k + 1}</p></div>`;
   $('w1').onclick = () => playWord(s, a, k, 1); $('w2').onclick = () => playWord(s, a, k, .6);
   $('big').onclick = e => { const h = hit($('big').firstChild.firstChild, v.aff.t[k], letters, e.clientX, e.clientY); if (h) { cur.l = h.l; cur.m = h.m; one(); } };
   $('det').querySelector('.tiles').onclick = e => { const b = e.target.closest('button'); if (b) { cur.l = letters[b.dataset.i]; cur.m = b.dataset.m; one(); } };
   document.querySelectorAll(`.vv[data-s="${s}"][data-a="${a}"] .w[data-k="${k}"]`).forEach(e => e.classList.add('sel'));
-  bigPaint(); one(); if (root) family(root);
+  bigPaint(); one();
 }
 function bigPaint() { for (const [g, r] of bigR) HL[g].delete(r); bigR = []; if (!pref.tj || !$('big')) return; const v = verse(cur.s, cur.a), n = $('big').firstChild.firstChild; if (!HL.mu) return paint(n, v.all.filter(l => l.w === cur.k)); for (const l of v.all) if (l.w === cur.k && !l.stop) { const g = colorOf(l); if (g) { const r = new Range(); r.setStart(n, l.i); r.setEnd(n, l.j); HL[g].add(r); bigR.push([g, r]); } } }
 function one() {
@@ -316,30 +299,17 @@ function one() {
   let h;
   if (l.stop) h = `<h3>${STOPS[l.b][0]} <span lang="ar">${tileMark(l.b)}</span></h3><p>${GUIDE[l.b].b}</p>` + more(l.b);
   else {
-    const ctx = { L, segs: segsDe(v, k), prevSegs: k ? segsDe(v, k - 1) : null, word }, fin = endShort(v, k, l), snd = soundOf(l, L), syl = snd ? `« ${snd} »` : 'ne s’entend pas ici';
     if (m) {
       const M = MARKS[m] || ['signe', '', '', ''], tan = TANWIN.includes(m), rs = (m === '\u0622' ? L[l.k + 1].r : l.r).filter(r => m === '\u0622' ? /^madd/.test(r) : tan ? /ikhfa$|iqlab|idghaam_(no_)?ghunnah|izhar$|tanwin/.test(r) : m === A.MADDA ? /^madd/.test(r) : m === A.SUKUN ? /qalq|izhar|leen|ikhfa|iqlab/.test(r) : m === A.SHADDA ? /ghunnah|lam_/.test(r) : m === 'ۜ' ? /sak|sad/.test(r) : m === 'ۢ' || m === 'ۭ' ? /iqlab/.test(r) : false);
-      h = `<h3>${M[0][0].toUpperCase() + M[0].slice(1)} <span lang="ar">${M[1]}</span></h3>${GUIDE[m] ? `<p>${GUIDE[m].b}</p>` : ''}` + dl([['Prononciation', `${GUIDE[m] ? '' : M[2]}${tanNote(l, m)}${VOWELS.includes(m) || m === A.SHADDA ? ` ${fin ? 'Écrit' : 'Ici'} : ${syl}.` : ''}`], ['Ce que vous entendez', endLong(v, k, l)], ['Rôle dans le mot', marq(esc(markRole(l, m, ctx)))], ['Tajwid', rules(rs)]]) + more(m);
+      h = `<h3>${M[0][0].toUpperCase() + M[0].slice(1)} <span lang="ar">${M[1]}</span></h3>${GUIDE[m] ? `<p>${GUIDE[m].b}</p>` : ''}` + dl([['Prononciation', `${GUIDE[m] ? '' : M[2]}${tanNote(l, m)}`], ['Tajwid', rules(rs)]]) + more(m);
     } else {
       const N = LETTERS[l.b] || ['lettre', '', '', ''];
-      h = `<h3>${N[0][0].toUpperCase() + N[0].slice(1)} <span lang="ar" class="q">${esc(l.c)}</span></h3>${GUIDE[l.b] ? `<p>${GUIDE[l.b].b}</p>` : ''}` + dl([['Prononciation', `${GUIDE[l.b] ? '' : N[3] + ' '}${fin ? 'Écrit' : 'Ici'} : ${syl}.`], ['Ce que vous entendez', endLong(v, k, l)], ['Si vous commencez par ce mot', l.b === 'ٱ' ? departHTML(v, k) : ''], ['D’où sort le son', N[2] && N[2][0].toUpperCase() + N[2].slice(1) + '.'], ['Rôle dans le mot', marq(esc(letterRole(l, ctx)))], ['Tajwid', rules(l.r) + (l.from ? rules([l.from]).replace('. ', '. La lettre précédente se fond dans celle-ci. ') : '')]]) + laHTML(l, letters, L) + more(l.b);
+      h = `<h3>${N[0][0].toUpperCase() + N[0].slice(1)} <span lang="ar" class="q">${esc(l.c)}</span></h3>${GUIDE[l.b] ? `<p>${GUIDE[l.b].b}</p>` : ''}` + dl([['Prononciation', GUIDE[l.b] ? '' : N[3]], ['D’où sort le son', N[2] && N[2][0].toUpperCase() + N[2].slice(1) + '.'], ['Tajwid', rules(l.r) + (l.from ? rules([l.from]).replace('. ', '. La lettre précédente se fond dans celle-ci. ') : '')]]) + laHTML(l, letters, L) + more(l.b);
     }
-    const t = l.b === A.DAGGER || 'ۥۦ'.includes(l.b) || l.mute || l.inl ? '' : l.b.replace('ٔ', 'ء') + [...l.m].filter(c => VOWELS.includes(c) || c === A.SHADDA).join('') + (L[l.k + 1]?.long && L[l.k + 1].w === k ? { 'ٰ': 'ا', 'ى': vowel(l) === A.KASRA ? 'ي' : 'ا' }[L[l.k + 1].b] || L[l.k + 1].b : '');
-    if (t && arVoice && !/[ۥۦ]/.test(t)) h += `<div><button class="btn s" id="syl">Écouter la syllabe (voix de synthèse)</button></div>`;
-    $('un').innerHTML = h; laPaint(); if ($('syl')) $('syl').onclick = () => say(t); return;
+    $('un').innerHTML = h; laPaint(); return;
   }
   $('un').innerHTML = h;
 }
-// Autres versets avec la même racine
-let roots = null;
-function family(root) {
-  if (!roots) { roots = new Map(); const R = TAGS.map(t => /ROOT:([^|]+)/.exec(t)?.[1]); S.forEach((x, s) => x[4].forEach((d, a) => d[4].forEach((m, k) => { for (let i = 1; i < m.length; i += 2) { const r = R[m[i]]; if (r) { let o = roots.get(r); if (!o) roots.set(r, o = []); o.push([s + 1, a + 1, k]); } } }))); }
-  const o = roots.get(root), n = Math.min(8, o.length), st = o.length / n;
-  $('nocc').textContent = o.length === 1 ? 'Présente une seule fois dans le Coran' : `Présente ${o.length.toLocaleString('fr-FR')} fois dans le Coran`;
-  if (o.length > 1) $('occ').innerHTML = Array.from({ length: n }, (_, i) => o[Math.floor(i * st)]).map(([s, a, k]) => `<button data-s="${s}" data-a="${a}" data-k="${k}">${s}:${a} <span lang="ar" class="q">${esc(affiche(S[s - 1][4][a - 1]).t[k])}</span></button>`).join('');
-  $('occ').onclick = e => { const b = e.target.closest('button'); if (b) { show(+b.dataset.s, +b.dataset.a); open(+b.dataset.s, +b.dataset.a, +b.dataset.k); } };
-}
-
 // --- Événements ---
 $('texte').onclick = e => {
   const w = e.target.closest('.w'), b = e.target.closest('button[data-do]');

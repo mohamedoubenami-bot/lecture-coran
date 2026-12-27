@@ -354,8 +354,8 @@ $('verset').onchange = e => { const a = Math.max(1, Math.min(S[pref.s - 1][4].le
 $('recit').innerHTML = RECIT.map(r => `<option value="${r[0]}">${esc(r[1])}</option>`).join(''); $('recit').value = pref.rec;
 $('recit').onchange = e => { const p = playing; stop(); pref.rec = e.target.value; save(); prep(pref.rec); if (p) playVerse(pref.a); };
 // Couleurs de l'écran : celles de l'appareil tant qu'aucun choix n'est fait
-const teinte = () => { const c = document.documentElement.dataset.c; document.querySelectorAll('.tc button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === c)); };
-document.querySelectorAll('.tc button').forEach(b => b.onclick = () => { document.documentElement.dataset.c = pref.th = b.dataset.c; save(); teinte(); }); teinte();
+const teinte = () => { const c = document.documentElement.dataset.c; document.querySelectorAll('.tc button').forEach(b => b.setAttribute('aria-pressed', pref.th !== 'perso' && b.dataset.c === c)); };
+document.querySelectorAll('.tc button').forEach(b => b.onclick = () => choisir(b.dataset.c)); teinte();
 matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change', e => { if (!pref.th) { document.documentElement.dataset.c = e.matches ? 'nuit' : 'blanc'; teinte(); } });
 // Retour au menu, visible dès qu'on a descendu la page
 addEventListener('scroll', () => { const h = $('haut'); h.hidden = scrollY < 500; if (!h.hidden) h.style.bottom = document.querySelector('footer.pl').offsetHeight + 14 + 'px'; }, { passive: true });
@@ -414,6 +414,7 @@ $('page').onclick = e => {
   else if (d.ok) { (pref.lec ||= {})[d.ok] = !pref.lec[d.ok]; save(); b.setAttribute('aria-pressed', pref.lec[d.ok]); b.textContent = pref.lec[d.ok] ? 'Leçon acquise ✓' : 'Je maîtrise cette leçon'; avance(); }
 };
 //%%NUIT%%
+if (pref.th) ecran(pref.th);
 // Sur l'adresse web, une page gardée en mémoire par l'appareil se met à jour seule, jamais pendant une lecture
 const occupe = () => document.hidden || playing || !$('nuit').hidden || $('side').classList.contains('open');
 async function aJour() {

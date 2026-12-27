@@ -209,10 +209,16 @@ async function record(btn, k) {
 
 // --- Clic : mot, lettre, signe ---
 let cur = null;
+// Le mot choisi reste visible à côté de la fiche ou au-dessus d'elle. On revérifie sur quelques images : la mise en page bouge quand la fiche s'ouvre.
+function garderVu(n) {
+  const e = document.querySelector('.w.sel'); if (!e || !$('side').classList.contains('open')) return;
+  const bas = matchMedia('(min-width:900px)').matches ? document.querySelector('footer.pl').getBoundingClientRect().top : $('side').getBoundingClientRect().top, r = e.getBoundingClientRect(), d = r.top < 4 || r.height > bas - 8 ? r.top - 4 : r.bottom > bas - 4 ? r.bottom - bas + 8 : 0;
+  if (Math.abs(d) > 1) scrollBy({ top: d, behavior: 'instant' }); if (n) requestAnimationFrame(() => garderVu(n - 1));
+}
 function open(s, a, k) {
   const v = verse(s, a), letters = lettres(v, k); document.querySelectorAll('.w.sel').forEach(e => e.classList.remove('sel'));
-  cur = { s, a, k, l: letters.find(l => !l.stop), m: '' }; detail(); poseFiche(); $('side').classList.add('open'); $('side').scrollTop = 0; document.body.classList.add('fiche');
-  const e = document.querySelector('.w.sel'), h1 = $('side').getBoundingClientRect().top, r = e?.getBoundingClientRect(); if (r && (r.bottom > h1 - 8 || r.top < 0)) scrollBy({ top: r.bottom > h1 - 8 ? r.bottom - h1 + 24 : r.top - 24, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); // le mot reste visible au-dessus de la fiche
+  cur = { s, a, k, l: letters.find(l => !l.stop), m: '', clos: false }; detail(); poseFiche(); $('side').classList.add('open'); $('side').scrollTop = 0; document.body.classList.add('fiche');
+  garderVu(6);
 }
 // Signe montré seul, sur un trait d'appui : recopié du mot s'il vient d'un verset, sinon dans le code de la même police
 const tileMark = c => 'ـ' + (c === '\u0622' ? '\u0653' : DE_CLE[c] || c), signe = (l, x, v) => (x.m === '\u0622' ? 'أ' : 'ـ') + v.aff.t[l.w].slice(x.i, x.i + x.n), leSigne = (l, m) => l.d.find(x => x.m === m);
@@ -233,8 +239,9 @@ async function remplirUn(e) {
 }
 const colorierEx = e => { const [s, a, k] = e.dataset.ex.split(',').map(Number); return colorier([...e.firstChild.querySelectorAll('span')], s, a, k, true); };
 addEventListener('online', () => { document.querySelectorAll('[data-tx],[data-ex]').forEach(e => { if (/^…?$/.test(e.textContent)) { proche.unobserve(e); proche.observe(e); } }); if ($('texte').querySelector('.att button')) show(pref.s, pref.a); });
+const officiel = (c, s, a) => { const o = OFFICIEL[c]; return !o || o[3] && !o[3].includes(`${s}:${a}`) ? '' : `<div class="of"><b>Explication du mushaf de Médine</b><p>${o[0]}</p><p class="src">Commission du mushaf de Médine, Complexe du Roi Fahd. Texte repris dans <a href="https://shamela.ws/book/13896/${o[1]}" target="_blank" rel="noopener">al-Muharrar de Musâʿid al-Tayyâr, p.&nbsp;${o[2]}</a>, traduit en français pour l’appli.</p></div>`; };
 const guide = c => GUIDE[c] ? GUIDE[c].s.map(([t, x]) => `<div><dt>${t}</dt><dd>${rich(x)}</dd></div>`).join('') : '';
-const more = c => GUIDE[c] ? `<h4>En savoir plus sur ce signe</h4><dl>${guide(c)}</dl>` : '';
+const more = c => GUIDE[c] ? `<h4>Pour bien comprendre</h4><dl>${guide(c)}</dl>` : '';
 // Lâm-alif (لا) : les deux lettres se croisent. En haut, le trait de droite est le lâm, celui de gauche l'alif.
 function lamAlif(l, letters) {
   const L = letters.filter(x => !x.stop), i = L.indexOf(l); if (i < 0) return null;
@@ -248,64 +255,54 @@ function laHTML(l, letters, L) {
   const p = lamAlif(l, letters); if (!p) return '';
   return `<h4>Lâm-alif : quel trait est quelle lettre ?</h4><p>Regardez le <b>haut</b> des deux traits. ${LA_RULE}</p>${laFig()}`;
 }
-// --- Bulle au passage de la souris ---
-const tip = $('tip'); let tipKey = '';
-function hideTip() { tip.hidden = true; tipKey = ''; }
+// --- Lignes de la fiche : nom et sens de chaque lettre et de chaque signe ---
+// Lettre écrite mais pas prononcée : marquée ainsi par la source, ou wâw / yâʾ sans signe sous un petit alif (règle de la commission du mushaf de Médine)
+const sousAlif = (l, L) => 'ويى'.includes(l.b) && !l.d.some(x => x.m) && L[L.indexOf(l) + 1]?.b === '\u0670';
+const muette = (l, L) => l.stop ? '' : sousAlif(l, L) ? 'Ne se prononce pas ici : on lit le petit alif écrit au-dessus.' : l.r.some(r => r === 'silent' || r === 'lam_shamsiyyah') ? 'Ne se prononce pas ici.' : '';
 function brief(l, m, L, v) { // nom et sens en quelques mots
   const names = l.r.filter(r => RULES[r]).map(r => RULES[r]);
   if (l.stop) return [cap(STOPS[l.b][0]), GUIDE[l.b].b, tileMark(l.b), []];
-  if (m) { const M = MARKS[m]; return [`${cap(M[0])} ${M[1]}`, (GUIDE[m]?.b || M[2]) + tanNote(l, m), signe(l, leSigne(l, m), v), TANWIN.includes(m) || m === A.MADDA || m === A.SUKUN || m === A.SHADDA || m === A.MEEM_UP || m === A.MEEM_LOW ? l.r.filter(r => RULES[r] && NAMED.test(r)).map(r => RULES[r]) : []]; }
-  const N = LETTERS[l.b] || ['lettre', '', '', '']; return [cap(N[0]), GUIDE[l.b] ? GUIDE[l.b].b : N[3], l.c, names];
+  if (m) { const M = MARKS[m]; return [cap(M[0]), (GUIDE[m]?.b || M[2]) + tanNote(l, m), signe(l, leSigne(l, m), v), TANWIN.includes(m) || m === A.MADDA || m === A.SUKUN || m === A.SHADDA || m === A.MEEM_UP || m === A.MEEM_LOW ? l.r.filter(r => RULES[r] && NAMED.test(r)).map(r => RULES[r]) : []]; }
+  const N = LETTERS[l.b] || ['lettre', '', '', '']; return [cap(N[0]), muette(l, L) || (GUIDE[l.b] ? GUIDE[l.b].b : N[3]), l.c, names];
 }
-function hover(e) {
-  if (e.pointerType !== 'mouse') return; const b = e.target.closest?.('.tiles button'); if (!b || !cur) return hideTip();
-  const { s, a, k } = cur, v = verse(s, a), L = lettres(v, k), h = { l: L[b.dataset.i], m: b.dataset.m }; if (!h.l) return hideTip(); const id = [s, a, k, b.dataset.i, h.m].join(); if (id === tipKey) return; tipKey = id;
-  const [t, d, sym, rs] = brief(h.l, h.m, v.L, v), la = lamAlif(h.l, L);
-  tip.innerHTML = `<i lang="ar">${esc(sym)}</i><div><b>${esc(t)}</b><p>${esc(d)}</p>${la && !h.m && la.me !== 'h' ? `<p><b>${la.me === 'lam' ? 'Trait de droite dans لا : il se lit en premier.' : 'Trait de gauche dans لا : il vient après le lâm.'}</b></p>` : ''}${rs.map(r => `<p class="rl"><span class="dot" style="--c:var(--${r[1] || 'line'})"></span><span><b>${r[0]}</b>${r[3] ? `, ${r[3]}` : ''}</span></p>`).join('')}${GUIDE[h.m || h.l.b] || la && !h.m ? '<p class="cl">Cliquez pour l’explication complète</p>' : ''}</div>`;
-  if (!entier(v) || !duMot(tip.querySelector('i').textContent, v.aff.t[k])) return hideTip();
-  tip.hidden = false; const r = b.getBoundingClientRect(), T = tip.getBoundingClientRect(), W = document.documentElement.clientWidth;
-  tip.style.left = Math.max(8, Math.min(W - T.width - 8, r.x + r.width / 2 - T.width / 2)) + 'px'; tip.style.top = (r.y - T.height - 10 > 4 ? r.y - T.height - 10 : r.bottom + 10) + 'px';
-}
-document.addEventListener('pointermove', hover); document.addEventListener('scroll', hideTip, true); document.addEventListener('pointerdown', hideTip); document.documentElement.addEventListener('pointerleave', hideTip);
 // Grammaire : étiquettes du Quranic Arabic Corpus, traduites une à une, posées sur le morceau du mot affiché
-// Contrôle de la fiche et de la bulle : le découpage redonne le verset reçu, et chaque lettre montrée est dans le mot (ـ et أ servent d'appui aux signes)
+// Contrôle de la fiche : le découpage redonne le verset reçu, et chaque lettre montrée est dans le mot (ـ et أ servent d'appui aux signes)
 const entier = v => v.aff.t.map((t, i) => t + v.aff.s[i]).join('') + v.aff.f === v.d[5], duMot = (t, mot) => [...t].every(c => c === 'ـ' || c === 'أ' || mot.includes(c));
-function ficheFidele(v, k) { const mot = v.aff.t[k], D = $('det'), txt = q => [...D.querySelectorAll(q)].map(e => e.textContent); return entier(v) && $('big').textContent === mot && txt('.tiles button').every(t => duMot(t, mot)) && txt('.sg .q').every(t => mot.includes(t)); }
+function ficheFidele(v, k) { const mot = v.aff.t[k], D = $('det'), txt = q => [...D.querySelectorAll(q)].map(e => e.textContent); return entier(v) && $('big').textContent === mot && txt('.tiles .lt').every(t => duMot(t, mot)) && txt('.sg .q').every(t => mot.includes(t)); }
 const segsDe = (v, k) => { const g = v.d[4][k], S1 = describe(g, TAGS); S1.forEach((x, i) => x.vu = v.aff.t[k].slice(g[2 * i], g[2 * i + 2])); return S1; };
 function detail() {
   const { s, a, k } = cur, v = verse(s, a), d = v.d, letters = lettres(v, k), segs = segsDe(v, k), root = segs.map(x => x.t.ROOT).find(Boolean), lem = (segs.find(x => x.t.stem) || segs[0]).t.LEM;
-  $('det').innerHTML = `<div><div class="big" lang="ar" id="big"><span>${esc(v.aff.t[k])}</span></div><p class="gloss">${esc(gloss(d, k))}</p><p class="phon" lang="ar-Latn">${esc(d[2][k])}</p>
-<div class="row"><button class="btn" id="w1">Écouter le mot</button><button class="btn s" id="w2">Lentement</button></div><p id="snd" role="status"></p></div>
-<div><h2>Lettres et signes</h2><div class="tiles">${letters.map((l, i) => l.dans ? '' : `<div class="tile"><button lang="ar" data-i="${i}" data-m="">${esc(l.stop && l.b !== '۞' && l.b !== '۩' ? tileMark(l.b) : l.c)}</button>${l.d.filter(x => x.m).map(x => `<button lang="ar" data-i="${i}" data-m="${x.m}" aria-label="${esc((MARKS[x.m] || ['signe'])[0])}">${signe(l, x, v)}</button>`).join('')}</div>`).join('')}</div><div id="un" class="card" aria-live="polite"></div></div>
+  const ligne = (l, i, m, g) => { const [t, x] = brief(l, m, v.L, v); return `<div class="li"><button data-i="${i}" data-m="${m}" aria-expanded="false">${g}<span class="tx"><b>${t}</b><small>${x}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>`; };
+  $('det').innerHTML = `<div class="mot"><div class="big" lang="ar" id="big"><span>${esc(v.aff.t[k])}</span></div><div><p class="gloss">${esc(gloss(d, k))}</p><p class="phon" lang="ar-Latn">${esc(d[2][k])}</p>
+<div class="row"><button class="btn" id="w1">Écouter le mot</button><button class="btn s" id="w2">Lentement</button></div><p id="snd" role="status"></p></div></div>
+<h2>Lettres et signes</h2><div class="tiles">${letters.map((l, i) => (l.dans ? '' : ligne(l, i, '', `<span class="lt" lang="ar">${esc(l.stop && l.b !== '۞' && l.b !== '۩' ? tileMark(l.b) : l.c)}</span>`)) + (l.dans ? '' : l.d.filter(x => x.m).map(x => ligne(l, i, x.m, `<span class="lt sg1" lang="ar">${signe(l, x, v)}</span>`)).join(''))).join('')}</div><div id="un"></div>
 <div><h2>Grammaire</h2>${segs.map(x => `<div class="sg"><i lang="ar" class="q">${esc(x.vu)}</i><div><b>${esc(x.name)}</b>${x.d.length ? '<br>' + esc(x.d.join(', ')) : ''}</div></div>`).join('')}
 ${lem ? `<div class="sg"><i lang="ar">${esc(lem)}</i><div><b>Forme du dictionnaire</b></div></div>` : ''}${root ? `<div class="sg"><i lang="ar">${esc([...root].join(' '))}</i><div><b>Racine</b></div></div>` : ''}<p class="src">Source : <a href="https://corpus.quran.com/wordmorphology.jsp?location=(${s}:${a || 1}:${k + 1})">Quranic Arabic Corpus</a>, traduit en français.</p>
 <p class="src">Sourate ${s}, ${a ? `verset ${a}` : 'basmala'}, mot ${k + 1}</p></div>`;
   if (!ficheFidele(v, k)) return ficheBrute(s, a);
   $('w1').onclick = () => playWord(s, a, k, 1); $('w2').onclick = () => playWord(s, a, k, .6);
-  $('det').querySelector('.tiles').onclick = e => { const b = e.target.closest('button'); if (b) { cur.l = letters[b.dataset.i]; cur.m = b.dataset.m; one(); } };
+  $('det').querySelector('.tiles').onclick = e => { const b = e.target.closest('.li>button'); if (!b) return; const D = $('side'), y = b.getBoundingClientRect().top; cur.clos = b.getAttribute('aria-expanded') === 'true'; cur.l = letters[b.dataset.i]; cur.m = b.dataset.m; one(); D.scrollTop += b.getBoundingClientRect().top - y; const h = D.querySelector('.tete').offsetHeight, r = b.getBoundingClientRect(), R = D.getBoundingClientRect(); if (r.top < R.top + h || !cur.clos && r.bottom > R.top + R.height / 2) D.scrollTop += r.top - R.top - h; }; // la ligne touchée ne bouge pas, sauf si son explication sortirait de l'écran
   document.querySelectorAll(`.vv[data-s="${s}"][data-a="${a}"] .w[data-k="${k}"]`).forEach(e => e.classList.add('sel'));
   bigPaint(); one();
 }
 function ficheBrute(s, a) { $('det').innerHTML = '<div><p class="ar" lang="ar"></p><p class="src">Le détail de ce mot ne correspond pas au texte reçu. Il n’est pas affiché : voici le texte reçu.</p></div>'; $('det').querySelector('.ar').textContent = recuDe(s, a); }
 const bigPaint = () => colorier([$('big').firstChild], cur.s, cur.a, cur.k);
-const oneFidele = (v, k) => { const q = $('un').querySelector('h3 .q'); if (!q || duMot(q.textContent, v.aff.t[k])) return true; ficheBrute(cur.s, cur.a); return false; };
+const NOTE = '<p class="red">Cette partie est rédigée pour l’appli. Elle n’a pas été relue par un enseignant.</p>';
 function one() {
-  const { s, a, k, l, m } = cur, v = verse(s, a), L = v.L, letters = v.all.filter(x => x.w === k), i = letters.indexOf(l);
-  $('det').querySelectorAll('.tiles button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i && b.dataset.m === m));
-  const dl = o => `<dl>${o.filter(x => x[1]).map(x => `<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('')}</dl>`, rules = rs => rs.map(r => RULES[r] && `<div class="rl"><span class="dot" style="--c:var(--${RULES[r][1] || 'line'})"></span><span><b>${RULES[r][0]}</b>${RULES[r][3] ? ` (${RULES[r][3]})` : ''}. ${RULES[r][2]}</span></div>`).filter(Boolean).join('');
-  let h;
-  if (l.stop) h = `<h3>${STOPS[l.b][0]} <span lang="ar">${tileMark(l.b)}</span></h3><p>${GUIDE[l.b].b}</p>` + more(l.b);
-  else {
-    if (m) {
-      const M = MARKS[m] || ['signe', '', '', ''], tan = TANWIN.includes(m), rs = (m === '\u0622' ? l.r : l.r).filter(r => m === '\u0622' ? /^madd/.test(r) : tan ? /ikhfa$|iqlab|idghaam_(no_)?ghunnah|izhar$|tanwin/.test(r) : m === A.MADDA ? /^madd/.test(r) : m === A.SUKUN ? /qalq|izhar|leen|ikhfa|iqlab/.test(r) : m === A.SHADDA ? /ghunnah|lam_/.test(r) : m === 'ۜ' ? /sak|sad/.test(r) : m === 'ۢ' || m === 'ۭ' ? /iqlab/.test(r) : false);
-      h = `<h3>${M[0][0].toUpperCase() + M[0].slice(1)} <span lang="ar">${M[1]}</span></h3>${GUIDE[m] ? `<p>${GUIDE[m].b}</p>` : ''}` + dl([['Prononciation', `${GUIDE[m] ? '' : M[2]}${tanNote(l, m)}`], ['Tajwid', rules(rs)]]) + more(m);
-    } else {
-      const N = LETTERS[l.b] || ['lettre', '', '', ''];
-      h = `<h3>${N[0][0].toUpperCase() + N[0].slice(1)} <span lang="ar" class="q">${esc(l.c)}</span></h3>${GUIDE[l.b] ? `<p>${GUIDE[l.b].b}</p>` : ''}` + dl([['Prononciation', GUIDE[l.b] ? '' : N[3]], ['D’où sort le son', N[2] && N[2][0].toUpperCase() + N[2].slice(1) + '.'], ['Tajwid', rules(l.r)]]) + laHTML(l, letters, L) + more(l.b);
-    }
-    $('un').innerHTML = h; if (!oneFidele(v, k)) return; remplir($('un')); laPaint(); return;
+  const { s, a, k, l, m } = cur, v = verse(s, a), letters = lettres(v, k), i = letters.indexOf(l), u = $('un'); let ici = null;
+  $('det').querySelectorAll('.li>button').forEach(b => { const o = !cur.clos && +b.dataset.i === i && b.dataset.m === m; b.setAttribute('aria-expanded', o); b.parentNode.classList.toggle('ou', o); if (o) ici = b.parentNode; });
+  u.hidden = !ici; if (!ici) return; ici.append(u);
+  const dl = o => { const x = o.filter(x => x[1]); return x.length ? `<dl>${x.map(x => `<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('')}</dl>` : ''; }, rules = rs => rs.map(r => RULES[r] && `<div class="rl"><span class="dot" style="--c:var(--${RULES[r][1] || 'line'})"></span><span><b>${RULES[r][0]}</b>${RULES[r][3] ? ` (${RULES[r][3]})` : ''}. ${RULES[r][2]}</span></div>`).filter(Boolean).join('');
+  const c = m || l.b, tait = m ? '' : muette(l, v.L), of = officiel(m && leSigne(l, m)?.iq ? '\u06E2' : !m && sousAlif(l, v.L) ? '\u0670' : c, s, a), dire = of || !GUIDE[c] ? '' : `<p>${GUIDE[c].b}</p>`; let h;
+  if (l.stop) h = dire;
+  else if (m) {
+    const M = MARKS[m] || ['signe', '', '', ''], tan = TANWIN.includes(m), rs = l.r.filter(r => m === '\u0622' ? /^madd/.test(r) : tan ? /ikhfa$|iqlab|idghaam_(no_)?ghunnah|izhar$|tanwin/.test(r) : m === A.MADDA ? /^madd/.test(r) : m === A.SUKUN ? /qalq|izhar|leen|ikhfa|iqlab/.test(r) : m === A.SHADDA ? /ghunnah|lam_/.test(r) : m === 'ۜ' ? /sak|sad/.test(r) : m === 'ۢ' || m === 'ۭ' ? /iqlab/.test(r) : false);
+    h = dire + dl([['Prononciation', `${GUIDE[m] ? '' : M[2]}${tanNote(l, m)}`], ['Tajwid', rules(rs)]]);
+  } else {
+    const N = LETTERS[l.b] || ['lettre', '', '', ''];
+    h = dire + dl([['Prononciation', tait || (GUIDE[l.b] ? '' : N[3])], ['D’où sort le son', !tait && N[2] && N[2][0].toUpperCase() + N[2].slice(1) + '.'], ['Tajwid', rules(l.r)]]) + laHTML(l, letters, v.L);
   }
-  $('un').innerHTML = h; oneFidele(v, k); remplir($('un'));
+  u.innerHTML = of + h + more(c) + NOTE; remplir(u); laPaint();
 }
 // --- Événements ---
 $('texte').onclick = e => {
@@ -317,7 +314,7 @@ $('texte').onclick = e => {
 $('texte').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('w')) { e.preventDefault(); const p = e.target.parentElement; open(+p.dataset.s, +p.dataset.a, +e.target.dataset.k); } };
 $('nav').onclick = e => e.target.dataset.go && show(+e.target.dataset.go);
 const poseFiche = () => { $('side').style.bottom = document.querySelector('footer.pl').offsetHeight + 'px'; }; addEventListener('resize', poseFiche); // la barre d'écoute reste accessible
-const fermer = () => { $('side').classList.remove('open'); document.body.classList.remove('fiche'); document.querySelectorAll('.w.sel').forEach(e => e.classList.remove('sel')); };
+const fermer = () => { const e = document.querySelector('.w.sel'), y = e?.getBoundingClientRect().top; $('side').classList.remove('open'); document.body.classList.remove('fiche'); if (e?.isConnected) scrollBy({ top: e.getBoundingClientRect().top - y, behavior: 'instant' }); document.querySelectorAll('.w.sel').forEach(e => e.classList.remove('sel')); };
 $('ferme').onclick = fermer; document.addEventListener('keydown', e => { if (e.key === 'Escape' && !N.on && !document.querySelector('dialog[open]')) fermer(); });
 $('sourate').innerHTML = S.map((x, i) => `<option value="${i + 1}">${i + 1}. ${esc(x[1])} (${esc(x[2])})</option>`).join('');
 $('sourate').onchange = e => show(+e.target.value);
@@ -371,7 +368,7 @@ function pageSubtil() {
 }
 function peindrePage() { grandir(); remplir($('page')); }
 function aller(v) {
-  stop(); hideTip(); if (vue === 'lire') aller.y = scrollY; vue = v; document.body.dataset.vue = v; document.querySelectorAll('[data-onglet]').forEach(b => b.dataset.onglet === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  stop(); if (vue === 'lire') aller.y = scrollY; vue = v; document.body.dataset.vue = v; document.querySelectorAll('[data-onglet]').forEach(b => b.dataset.onglet === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if (v === 'lire') { $('page').innerHTML = ''; repaint(); scrollTo(0, aller.y || 0); return; }
   if (v === 'nuit') { pageNuit(); scrollTo(0, 0); return; }
   (v === 'cours' ? pageCours : pageSubtil)(); peindrePage(); scrollTo(0, 0);

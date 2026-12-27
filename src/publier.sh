@@ -6,7 +6,7 @@ node src/cours_test.js; node src/coherence_test.js; node src/aff_test.js
 # en trois temps : trop d'essais lourds ensemble font expirer les attentes
 node src/texte_test.cjs
 deux() { K=0; "$1" > /tmp/p1 & A=$!; "$2" > /tmp/p2 & B=$!; wait $A || K=1; wait $B || K=1; cat /tmp/p1 /tmp/p2; [ $K = 0 ]; }
-a1() { node src/source_test.cjs && node src/masque_test.cjs; }; a2() { node src/reseau_test.cjs; }; a3() { node src/altere_test.cjs; }; a4() { node src/fiche_test.cjs; }
+a1() { node src/source_test.cjs && node src/masque_test.cjs; }; a2() { node src/reseau_test.cjs; }; a3() { node src/altere_test.cjs; }; a4() { node src/fiche_test.cjs && node src/liste_test.cjs; }
 deux a1 a2
 deux a3 a4
 node src/mots_api_test.cjs; node src/mots_test.cjs

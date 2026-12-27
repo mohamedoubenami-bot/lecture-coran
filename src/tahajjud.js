@@ -141,7 +141,7 @@ function lireLibre() { N.sauve = Object.fromEntries(['prog', 'fait', 'pos', 'ici
 $('plein').onclick = lireLibre;
 const versetVu = () => { const [s, a, b] = nuit.prog[0]; try { return Math.min(b, N.ecran === 'defile' ? a + rangDe(N.ov[0], haut() + N.y0) : N.ecran === 'page' ? MU.pages[N.pp[N.i][0] - 1].flatMap(l => l[1]).find(x => x[0] === s && x[1] >= a)[1] : N.vs[N.i][1] || a); } catch { return a; } };
 async function lireNuit(k) {
-  stop(); hideTip(); N.on = true; N.recu = false; try { if (!history.state?.nuit) history.pushState({ nuit: 1 }, ''); } catch {} N.khatma = false; N.foc = scrollY; X.hidden = false; N.fini = false; theme(); document.documentElement.style.overflow = 'hidden';
+  stop(); N.on = true; N.recu = false; try { if (!history.state?.nuit) history.pushState({ nuit: 1 }, ''); } catch {} N.khatma = false; N.foc = scrollY; X.hidden = false; N.fini = false; theme(); document.documentElement.style.overflow = 'hidden';
   try { X.requestFullscreen?.().catch(() => {}); } catch {} veille(true);
   X.innerHTML = `<div class="nh"><button data-q="quit" class="f">← Menu</button></div><div class="nz ni"><p role="status">Réception du texte…</p></div>`;
   await mushaf(); const P = nuit.prog.flatMap(segs), D = new Set([1, ...P.map(x => x[0])]); if (nuit.mode === 'page') for (const [s, a, b] of P) for (let p = MU.pg[s + ':' + a]; p <= MU.pg[s + ':' + b]; p++) MU.pages[p - 1].forEach(l => l[1].forEach(x => D.add(x[0])));

@@ -138,4 +138,18 @@ const GUIDE = {
 };
 GUIDE['ۭ'] = GUIDE['ۢ'];
 for (const c of 'أإؤئٔ') if (!GUIDE[c]) GUIDE[c] = { b: `Une hamza posée ${{ 'أ': 'sur un alif', 'إ': 'sous un alif', 'ؤ': 'sur un wâw', 'ئ': 'sur un yâʾ sans points' }[c]} : un petit coup sec au fond de la gorge.`, s: [['Le support ne se lit pas', { 'أ': 'L’alif porte seulement la hamza.', 'إ': 'L’alif porte seulement la hamza. Placée dessous, elle se lit avec un « i ».', 'ؤ': 'Le wâw sert de support : on ne lit ni « w » ni « ou » à cause de lui.', 'ئ': 'Le yâʾ sert de support : on ne lit ni « y » ni « i » à cause de lui.' }[c]], ...GUIDE['ء'].s.slice(0, 2), ['Exemple', { 'أ': '[1:7|أَنْعَمْتَ]', 'إ': '[1:5|إِيَّاكَ]', 'ؤ': '[2:3|يُؤْمِنُونَ]', 'ئ': '[2:5|أُو۟لَٰٓئِكَ]' }[c]]] };
-if (typeof module !== 'undefined') module.exports = { GUIDE };
+// Explications de la commission du mushaf de Médine, traduites de l'arabe. Elles sont citées par Musâʿid al-Tayyâr, « al-Muharrar », p. 292-303 (shamela.ws/book/13896).
+// [texte, adresse de la page, pages, versets concernés si l'explication ne vaut que pour eux]
+const PETITES = 'Les petites lettres montrent des lettres qui n’étaient pas écrites dans les mushafs de ʿUthmân, mais qu’il faut prononcer.', TAN = 'Les deux traits l’un sur l’autre : le tanwin se prononce clairement. Les deux traits décalés, avec une shadda sur la lettre suivante : il se fond entièrement dans cette lettre (idghâm complet). Décalés, sans shadda sur la lettre suivante : il s’y fond en partie (idghâm incomplet) ou il se cache (ikhfâʾ).', MIM = 'Un petit mîm, à la place du second trait du tanwin ou au-dessus d’un noun sans voyelle, quand le bâʾ qui suit n’a pas de shadda : le tanwin ou le noun se change en mîm.';
+const OFFICIEL = {
+  '\u06DF': ['Un cercle vide, placé au-dessus d’un alif, d’un wâw ou d’un yâʾ écrit en plus, indique que cette lettre est en plus. On ne la prononce ni en liaison, ni à l’arrêt.', 277, '292-293'],
+  '\u06E0': ['Un cercle allongé et droit, au-dessus d’un alif suivi d’une lettre qui porte une voyelle, indique que cet alif est en plus en liaison, mais pas à l’arrêt.', 278, '293'],
+  '\u0652': ['Une petite tête de khâʾ sans point, au-dessus d’une lettre, indique que cette lettre n’a pas de voyelle et qu’elle se prononce clairement.', 279, '294'],
+  '\u0651': ['Quand une lettre n’a pas de signe de soukoun et que la lettre suivante porte une shadda, la première se fond entièrement dans la seconde (idghâm complet).', 280, '295'],
+  '\u064B': [TAN, 283, '298'], '\u064C': [TAN, 283, '298'], '\u064D': [TAN, 283, '298'],
+  '\u06E2': [MIM, 285, '300'],
+  '\u0670': [PETITES + ' Si une autre lettre est écrite à la place, comme le wâw du mot « ṣalâh », on lit la petite lettre, pas l’autre.', 286, '301'],
+  '\u06E5': [PETITES, 286, '301'], '\u06E6': [PETITES, 286, '301'], '\u06E8': [PETITES, 286, '301'],
+  '\u06DC': ['Le petit sîn au-dessus du ṣâd, dans ce mot, indique qu’on lit un sîn et non un ṣâd, dans la lecture de Ḥafṣ par la voie de la Shâṭibiyya.', 286, '301', ['2:245', '7:69']],
+};
+if (typeof module !== 'undefined') module.exports = { GUIDE, OFFICIEL };

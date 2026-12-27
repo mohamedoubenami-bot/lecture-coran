@@ -239,7 +239,10 @@ async function remplirUn(e) {
 }
 const colorierEx = e => { const [s, a, k] = e.dataset.ex.split(',').map(Number); return colorier([...e.firstChild.querySelectorAll('span')], s, a, k, true); };
 addEventListener('online', () => { document.querySelectorAll('[data-tx],[data-ex]').forEach(e => { if (/^…?$/.test(e.textContent)) { proche.unobserve(e); proche.observe(e); } }); if ($('texte').querySelector('.att button')) show(pref.s, pref.a); });
-const officiel = (c, s, a) => { const o = OFFICIEL[c]; return !o || o[3] && !o[3].includes(`${s}:${a}`) ? '' : `<div class="of"><b>Explication du mushaf de Médine</b><p>${o[0]}</p><p class="src">Commission du mushaf de Médine, Complexe du Roi Fahd. Texte repris dans <a href="https://shamela.ws/book/13896/${o[1]}" target="_blank" rel="noopener">al-Muharrar de Musâʿid al-Tayyâr, p.&nbsp;${o[2]}</a>, traduit en français pour l’appli.</p></div>`; };
+const RELEVE = 'https://github.com/quran-ws/quran-svg-elements/blob/HEAD/docs/reference/mushaf-signs.html', lien = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+const sourceDe = ([, n, p, , f]) => !f ? `Commission du mushaf de Médine, Complexe du Roi Fahd. Texte repris dans ${lien('https://shamela.ws/book/13896/' + n, `al-Muharrar de Musâʿid al-Tayyâr, p.&nbsp;${p}`)}, traduit en français pour l’appli.`
+  : `Pages de fin du mushaf de Médine, feuillet <bdi lang="ar">${f}</bdi> (${lien(RELEVE, 'relevé des signes')}). ${n ? `Texte arabe de ces règles dans ${lien('https://shamela.ws/book/11528/' + n, `Rasm al-muṣḥaf de Shaʿbân Ismâʿîl, p.&nbsp;${p}`)}, traduit` : 'Traduit'} en français pour l’appli.`;
+const officiel = (c, s, a) => { let o = OFFICIEL[c]; if (o && Array.isArray(o[0])) o = o.find(x => x[3].includes(`${s}:${a}`)); return o ? `<div class="of"><b>Explication du mushaf de Médine</b><p>${o[0]}</p><p class="src">${sourceDe(o)}</p></div>` : ''; };
 const guide = c => GUIDE[c] ? GUIDE[c].s.map(([t, x]) => `<div><dt>${t}</dt><dd>${rich(x)}</dd></div>`).join('') : '';
 const more = c => GUIDE[c] ? `<h4>Pour bien comprendre</h4><dl>${guide(c)}</dl>` : '';
 // Lâm-alif (لا) : les deux lettres se croisent. En haut, le trait de droite est le lâm, celui de gauche l'alif.

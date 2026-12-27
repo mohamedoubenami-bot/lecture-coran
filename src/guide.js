@@ -12,13 +12,13 @@ const GUIDE = {
     ['À ne pas confondre', 'La fatha est un trait penché, qui se lit « a » court. Le petit alif est un trait vertical, qui se lit « â » long. Les deux vont souvent ensemble.'],
     ['Cas particuliers', 'Au-dessus d’un wâw ou d’un yâʾ sans voyelle, on lit « â » et on ne prononce pas cette lettre : [2:3|ٱلصَّلَوٰةَ]. S’il porte une madda, on l’allonge davantage : [2:5|أُو۟لَٰٓئِكَ].'],
     ['Où vous l’avez déjà vu', '[1:1|ٱلرَّحْمَٰنِ] [1:2|ٱلْعَٰلَمِينَ] [2:2|ذَٰلِكَ]']] },
-  'ۥ': { b: 'Un petit wâw qui allonge le « ou » du pronom « lui » : -hou se lit « hoû », 2 temps.', s: [
+  'ۥ': { b: 'Un petit wâw à prononcer : le plus souvent, il se lit « oû » long, 2 temps, comme dans « hoû » (lui).', s: [
     ['Pourquoi il existe', 'Quand le pronom -hou est entre deux lettres qui ont une voyelle, on allonge son « ou ». Ce wâw n’est pas dans l’écriture d’origine, on l’a donc noté en petit. Cette règle s’appelle la ṣila (« liaison »).'],
     ['Exemple', '[112:4|لَّهُۥ] se lit « lahoû » : « à Lui ».'],
     ['À l’arrêt', 'Si vous vous arrêtez sur le mot, le petit wâw ne se lit pas : « lah ».'],
     ['Cas particuliers', 'S’il porte une madda, le mot suivant commence par une hamza : on allonge alors 4 ou 5 temps, comme dans [104:3|مَالَهُۥٓ]. Plus rarement, il remplace un wâw à l’intérieur d’un mot : [2:251|دَاوُۥدُ].'],
     ['À ne pas confondre', 'Le wâw normal est posé sur la ligne et peut se lire « w ». Le petit wâw ne fait qu’allonger.']] },
-  'ۦ': { b: 'Un petit yâʾ qui allonge le « i » du pronom « lui » : -hi se lit « hî », 2 temps.', s: [
+  'ۦ': { b: 'Un petit yâʾ à prononcer : le plus souvent, il se lit « î » long, 2 temps, comme dans « hî » (lui).', s: [
     ['Pourquoi il existe', 'Quand le pronom -hi est entre deux lettres qui ont une voyelle, on allonge son « i ». Ce yâʾ n’est pas dans l’écriture d’origine, on l’a donc noté en petit. Cette règle s’appelle la ṣila (« liaison »).'],
     ['Exemple', '[2:26|بِهِۦ] se lit « bihî » : « par lui ».'],
     ['À l’arrêt', 'Si vous vous arrêtez sur le mot, le petit yâʾ du pronom ne se lit pas : « bih ».'],
@@ -149,7 +149,27 @@ const OFFICIEL = {
   '\u064B': [TAN, 283, '298'], '\u064C': [TAN, 283, '298'], '\u064D': [TAN, 283, '298'],
   '\u06E2': [MIM, 285, '300'],
   '\u0670': [PETITES + ' Si une autre lettre est écrite à la place, comme le wâw du mot « ṣalâh », on lit la petite lettre, pas l’autre.', 286, '301'],
-  '\u06E5': [PETITES, 286, '301'], '\u06E6': [PETITES, 286, '301'], '\u06E8': [PETITES, 286, '301'],
-  '\u06DC': ['Le petit sîn au-dessus du ṣâd, dans ce mot, indique qu’on lit un sîn et non un ṣâd, dans la lecture de Ḥafṣ par la voie de la Shâṭibiyya.', 286, '301', ['2:245', '7:69']],
+  '\u06E8': [PETITES, 286, '301'],
+  // À partir d'ici, 5e valeur = feuillet des pages de fin du mushaf ; texte arabe dans le livre de Shaʿbân Ismâʿîl
+  '\u06E5': [PETITES + ' Après le « hou » qui veut dire « lui », le petit wâw indique qu’on allonge en « hoû » quand on enchaîne. On compte 2 temps, ou 4 à 5 temps si une hamza suit.', 90, '97-99', , 'ف'],
+  '\u06E6': [PETITES + ' Après le « hi » qui veut dire « lui », le petit yâʾ indique qu’on allonge en « hî » quand on enchaîne. On compte 2 temps, ou 4 à 5 temps si une hamza suit.', 90, '97-99', , 'ف'],
+  '\u0653': ['Ce signe au-dessus d’une lettre indique qu’il faut la prolonger plus que la prolongation naturelle. La durée exacte s’apprend avec le tajwid.', 89, '98', , 'ك-ل'],
+  '\u0671': ['Une petite tête de ṣâd au-dessus d’un alif indique une hamza de liaison : elle tombe quand on enchaîne depuis le mot précédent.', 0, '', , 'ن'],
+  '\u06E3': ['Le petit sîn est placé sous le ṣâd : cela indique que la prononciation avec le ṣâd est la plus connue.', 89, '98', , 'ك'],
+  '\u06EA': ['Ce point sous le râʾ indique l’imâla : on incline la fatha vers la kasra, et l’alif vers le yâʾ.', 89, '98', , 'ل'],
+  '\u06EB': ['Ce point au-dessus de la fin du mîm indique l’ishmâm : on avance les lèvres comme pour dire « ou », pour rappeler la damma supprimée, sans que cela s’entende.', 89, '98', , 'ل-م'],
+  '\u06EC': ['Ce point au-dessus de la seconde hamza indique qu’on l’adoucit : on la prononce entre la hamza et l’alif.', 90, '99', , 'ن'],
+  '\u06DE': ['Ce signe indique le début d’un juzʾ, d’un ḥizb, d’un demi-ḥizb ou d’un quart de ḥizb.', 89, '98', , 'س'],
+  '\u06E4': ['Un trait horizontal au-dessus d’un mot indique ce qui est la cause de la prosternation.', 89, '98', , 'س'],
+  '\u06E9': ['Ce signe, placé après un mot, indique l’endroit où l’on se prosterne.', 89, '98', , 'س'],
+  '\u06D8': ['Arrêt obligatoire.', 92, '101', , 'ث'],
+  '\u06DA': ['Arrêt permis : s’arrêter ou continuer, les deux se valent.', 92, '101', , 'ث'],
+  '\u06D6': ['Arrêt permis, mais continuer est préférable.', 92, '101', , 'ث'],
+  '\u06D7': ['Arrêt permis, et s’arrêter est préférable.', 92, '101', , 'ث'],
+  '\u06DB': ['Deux arrêts liés : si vous vous arrêtez à l’un des deux endroits, vous ne pouvez pas vous arrêter à l’autre.', 92, '101', , 'ث'],
+  '\u06DC': [ // selon le verset
+    ['Le petit sîn au-dessus du ṣâd, dans ce mot, indique qu’on lit un sîn et non un ṣâd, dans la lecture de Ḥafṣ par la voie de la Shâṭibiyya.', 286, '301', ['2:245', '7:69']],
+    ['Le petit sîn au-dessus de la dernière lettre indique une petite pause sur cette lettre, sans reprendre son souffle, quand on enchaîne avec la suite.', 90, '99', ['18:1', '36:52', '75:27', '83:14'], 'س-ع'],
+    ['Deux lectures sont permises ici : prononcer ce hâʾ avec une petite pause, sans reprendre son souffle, ou le fondre dans le hâʾ du mot suivant. Le mushaf note la première, qui est préférée.', 90, '99', ['69:28'], 'ع']],
 };
 if (typeof module !== 'undefined') module.exports = { GUIDE, OFFICIEL };

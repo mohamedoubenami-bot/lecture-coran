@@ -27,7 +27,7 @@ const GUIDE = {
     ['Son nom', '« Waṣl » veut dire « liaison ». Le petit signe au-dessus de l’alif est une tête de ṣâd, la première lettre de « ṣila », qui vient de la même racine.'],
     ['Pourquoi il existe', 'En arabe, un mot ne peut pas commencer par une lettre sans voyelle. Cet alif donne une voyelle de départ. Si un mot le précède, elle devient inutile et disparaît.'],
     ['Exemple', '[1:2|ٱلْحَمْدُ] Au début, on lit « al-ḥamdou ». Après un autre mot, on passe directement au lâm.'],
-    ['Quelle voyelle au départ', 'Un lâm juste après ? Dites « a » : [1:2|ٱلْحَمْدُ]. Sinon, regardez la voyelle de la 3ᵉ lettre, en comptant l’alif. Avec « ou », dites « ou » : [29:45|ٱتْلُ]. Avec « i » ou « a », dites « i » : [1:6|ٱهْدِنَا]. Quelques mots font exception, comme [61:6|ٱسْمُهُۥٓ], qui commence par « i » : voyez la leçon 11 du cours.'],
+    ['Quelle voyelle au départ', 'S’il est suivi d’un lâm, commencez par « a » : [1:2|ٱلْحَمْدُ]. Sinon, regardez la 3ᵉ lettre du mot (l’alif compte pour la 1ʳᵉ). Elle porte une damma : commencez par « ou », [29:45|ٱتْلُ]. Elle porte une fatha ou une kasra : commencez par « i », [1:6|ٱهْدِنَا]. Quelques mots font exception, comme [61:6|ٱسْمُهُۥٓ], qui commence par « i » : voyez la leçon 11 du cours.'],
     ['À ne pas confondre', 'L’alif avec une hamza (أ ou إ) se prononce toujours, même en liaison : [1:7|أَنْعَمْتَ].']] },
   'ة': { b: 'Un « t » de fin de mot, le plus souvent la marque du féminin. Il se lit « t » en liaison et « h » à l’arrêt.', s: [
     ['Son nom', '« Marbûṭa » veut dire « attachée » : c’est un tâʾ refermé sur lui-même. Le tâʾ ordinaire (ت) est dit « ouvert ».'],

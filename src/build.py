@@ -16,7 +16,10 @@ data='\n'.join(f'<script type="application/octet-stream" id="d-{f[:-4]}">{r("bui
 gl='Traduction mot à mot : <a href="https://github.com/DrUsamaN/CoranMot">Dr Usama Nonnenmacher</a>, reprise sans modification. Phonétique : Quran.com.'
 h=r('src/page.html')
 for k,v in(('FONT',font),('HAFS',hafs),('ICONE',base64.b64encode(open(R+'icone/favicon.svg','rb').read()).decode()),('GLOSSRC',gl),('DATA',data),('JS',js)): h=h.replace('%%'+k+'%%',v)
-os.makedirs(R+'dist',exist_ok=True);open(R+'dist/lecture-du-coran.html','w',encoding='utf8').write(h);print(len(h.encode())/1e6,'Mo')
+import datetime,zoneinfo
+VER=datetime.datetime.now(zoneinfo.ZoneInfo('Europe/Paris')).strftime('%d/%m/%Y à %Hh%M')
+h=h.replace('%%VERSION%%',VER)
+os.makedirs(R+'dist',exist_ok=True);open(R+'dist/version.txt','w',encoding='utf8').write(VER);open(R+'dist/lecture-du-coran.html','w',encoding='utf8').write(h);print(len(h.encode())/1e6,'Mo')
 
 # Version publiée dans Claude (dossier site/) : audio livré avec la page
 A={'Husary_64kbps':'husary','Alafasy_128kbps':'alafasy','Minshawy_Murattal_128kbps':'minshawi','Abdul_Basit_Murattal_64kbps':'abdulbasit'}

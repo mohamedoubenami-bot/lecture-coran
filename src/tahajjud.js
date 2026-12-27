@@ -70,7 +70,7 @@ ${nuit.mode === 'defile' ? `<h3 class="sst">Qui fait avancer le texte ?</h3><div
 <h2>Couleurs</h2><div class="nt5" role="group" aria-label="Couleurs">${Object.entries(THEMES).map(([k, [t, c, f]]) => `<button data-n="th" data-i="${k}" aria-pressed="${nuit.th === k}"><i lang="ar" style="color:${c || nuit.ct};background:${f || nuit.cf}">ٱللَّهُ</i>${t}</button>`).join('')}</div>
 ${nuit.th === 'perso' ? `<div class="nf"><label>Couleur du texte<input id="nr-ct" type="color" value="${nuit.ct}"></label><label>Couleur du fond<input id="nr-cf" type="color" value="${nuit.cf}"></label></div>` : ''}
 <h2>Réglages</h2><div class="nf"><label>Votre vitesse de lecture<select id="nr-wpm">${optV([30, 35, 40, 45, 50, 55, 60, 70, 80, 90, 100, 120].map(x => [x, x + ' mots par minute']), nuit.wpm)}</select></label><label>Al-Fatiha<select id="nr-fat">${optV([[0, 'non affichée'], [1, 'affichée avant chaque passage']], +nuit.fat)}</select></label><label>Barre « combien il reste »<select id="nr-barre">${optV([[1, 'affichée'], [0, 'masquée']], +nuit.barre)}</select></label><label>Traduction sous les mots<select id="nr-tr">${optV([[1, 'affichée'], [0, 'masquée']], +nuit.tr)}</select></label><label>Télécommande : flèche qui avance<select id="nr-inv">${optV([[0, 'droite'], [1, 'gauche']], +nuit.inv)}</select></label></div>
-<p class="src">Une télécommande ou une pédale Bluetooth qui tourne les pages fonctionne comme un clavier : elle avance ou recule, et met en pause le défilement. ${navigator.wakeLock ? 'L’écran reste allumé pendant la lecture.' : 'Ce navigateur ne sait pas garder l’écran allumé : réglez la mise en veille de l’appareil sur « jamais » avant de commencer.'}</p></section></div>`;
+<p class="src">Une télécommande ou une pédale Bluetooth qui tourne les pages fonctionne comme un clavier : elle avance ou recule, et met en pause le défilement. ${navigator.wakeLock ? 'L’écran reste allumé pendant la lecture.' : 'Ce navigateur ne sait pas garder l’écran allumé : réglez la mise en veille de l’appareil sur « jamais » avant de commencer.'}</p><p class="src">Version du %%VERSION%%</p></section></div>`;
   if (act && $(act)) $(act).focus();
 }
 $('page').addEventListener('click', e => {
@@ -184,22 +184,27 @@ function caleDefile(r = ouD()) {
   N.dep = sec.map(x => Math.floor(Math.max(0, x.getBoundingClientRect().top - oy - top))); N.stop = sec.map((x, k) => Math.max(N.dep[k], Math.floor(bas(x.nextSibling) + 8 - top - 2 * lh)));
   const M = N.om.flat(); z.scrollTop = r.s >= 0 ? N.stop[r.s] : r.d >= 0 ? N.dep[r.d] : r.i ? M[Math.min(r.i, M.length - 1)] - N.y0 - 1 : 0; suivreD(); resteD();
 }
-function demarre() { if (N.fini) return; N.go = true; N.t = 0; etatD(); cancelAnimationFrame(N.raf); N.raf = requestAnimationFrame(pas); }
-function arret() { N.go = false; figer(); cancelAnimationFrame(N.raf); if (N.on && !N.fini && N.ecran === 'defile' && $('nz') && N.om) etatD(); }
-// Le mouvement est confié au navigateur (une seule animation continue jusqu'au trait) : déplacer le texte image par image l'arrondissait au pixel, d'où des à-coups
-const glisse = () => N.an ? N.an.d * Math.min(1, (N.an.a.currentTime || 0) / N.an.ms) : 0, haut = () => $('nz').scrollTop + glisse();
+function demarre() { if (N.fini) return; N.go = true; N.t = 0; etatD(); clearTimeout(N.raf); N.raf = setTimeout(pas, 0); }
+function arret() { N.go = false; figer(); clearTimeout(N.raf); if (N.on && !N.fini && N.ecran === 'defile' && $('nz') && N.om) etatD(); }
+// Le mouvement est confié au navigateur, au lieu de déplacer le texte image par image (positions arrondies au pixel, donc à-coups).
+// Il est coupé en tronçons d'environ un écran, enchaînés à l'instant exact : une tablette n'a alors que le texte proche à préparer.
+const glisse = () => N.an ? N.an.y0 + N.an.d * Math.min(1, (N.an.a.currentTime || 0) / N.an.ms) : 0, haut = () => $('nz').scrollTop + glisse();
 function figer() { if (!N.an) return; const z = $('nz'), y = z ? haut() : 0; N.an.a.cancel(); N.an = null; if (z) z.scrollTop = y; }
-function lance(k) {
-  const z = $('nz'), max = N.stop[k], d = max - z.scrollTop, ms = d * (N.mk[k] / nuit.wpm * 60000) / (max - N.dep[k] + 2 * N.lh); if (d < 1) return;
-  N.an = { d, ms, w: nuit.wpm, a: z.firstChild.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-d}px)` }], { duration: ms, easing: 'linear', fill: 'forwards' }) };
+function lance(k, prec) {
+  const z = $('nz'), max = N.stop[k], y0 = prec ? prec.y0 + prec.d : 0, r = max - z.scrollTop - y0, d = r > 1000 ? 800 : r, ms = d * (N.mk[k] / nuit.wpm * 60000) / (max - N.dep[k] + 2 * N.lh); if (d < 1) return;
+  const a = z.firstChild.animate([{ transform: `translate3d(0,${-y0}px,0)` }, { transform: `translate3d(0,${-y0 - d}px,0)` }], { duration: ms, easing: 'linear', fill: 'forwards' });
+  if (prec) { if (prec.a.startTime !== null) a.startTime = prec.a.startTime + prec.ms; prec.a.cancel(); }
+  N.an = { y0, d, ms, a }; a.onfinish = () => { if (N.go && N.an?.a === a) { clearTimeout(N.raf); pas(); } };
 }
-function pas(t) {
-  if (!N.go) return; const z = $('nz'), dt = N.t ? Math.min(120, t - N.t) : 0; N.t = t;
-  if (N.doigt || N.att > 0) { if (!N.doigt) N.att -= dt; }
+function pas() { // surveillance légère : ne touche pas à l'affichage du texte
+  if (!N.go) return; const z = $('nz'), t = performance.now(), dt = N.t ? Math.min(250, t - N.t) : 0; N.t = t;
+  if (document.hidden) { /* reprend au retour */ }
+  else if (N.doigt || N.att > 0) { if (!N.doigt) N.att -= dt; }
   else if (haut() >= N.stop[N.k] - 1) { const k = N.k; figer(); z.scrollTop = N.stop[k]; marque(k); arret(); resteD(); return; }
   else if (!N.an) lance(N.k);
-  else if (t - (N.tr0 || 0) > 300) { N.tr0 = t; resteD(); }
-  N.raf = requestAnimationFrame(pas);
+  else if (N.an.a.playState === 'finished') lance(N.k, N.an);
+  else if (t - (N.tr0 || 0) > 1000) { N.tr0 = t; resteD(); }
+  N.raf = setTimeout(pas, 100);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) figer(); });
 // 3. un verset à la fois
@@ -231,7 +236,7 @@ function marque(k) { // passages lus jusqu'à k compris
 function finNuit() { marque(N.k); arret(); clearTimeout(N.sc); N.fini = true; X.classList.remove('fp'); X.innerHTML = `<div class="nh"><span>${nuit.prog.length} rakʿât</span><span></span><button data-q="quit">Quitter</button></div><div class="nz ni"><h2>${N.khatma ? 'Vous avez terminé le Coran' : 'Nuit terminée'}</h2><p>La prochaine nuit commence à ${nomS(vers(nuit.ici)[0])}, verset ${vers(nuit.ici)[1]}.</p></div><div class="nb gd"><button class="f" data-q="demain">Voir la prochaine nuit</button><button data-q="rev">Revenir au texte</button></div>`; }
 const suivante = () => { if (performance.now() - N.quand < 800) return; marque(N.k); derniere() ? finNuit() : rakaa(N.k + 1); }; // 800 ms : un double toucher ne saute pas le trait
 const taille = d => { const k = N.ecran === 'defile' ? 'fd' : 'fg'; nuit[k] = Math.min(140, Math.max(26, nuit[k] + d)); nSave(); if (N.ecran === 'defile') caleDefile(); else { N.c = 0; vGrand(); } };
-const vitesse = d => { nuit.wpm = Math.min(150, Math.max(20, nuit.wpm + d)); nSave(); if (N.an) N.an.a.updatePlaybackRate(nuit.wpm / N.an.w); $('nw').textContent = nuit.wpm + ' mots/min'; resteD(); };
+const vitesse = d => { nuit.wpm = Math.min(150, Math.max(20, nuit.wpm + d)); nSave(); figer(); $('nw').textContent = nuit.wpm + ' mots/min'; resteD(); };
 // Le doigt a toujours la main : le défilement attend, puis repart de l'endroit où l'on a laissé le texte
 const relache = () => { if (N.doigt) { N.doigt = false; N.att = Math.max(N.att, 1500); } };
 X.addEventListener('touchstart', e => { if (e.target.closest('.df')) { N.doigt = true; figer(); } }, { passive: true }); X.addEventListener('touchend', relache); X.addEventListener('touchcancel', relache);

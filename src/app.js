@@ -398,5 +398,12 @@ $('page').onclick = e => {
   else if (d.ok) { (pref.lec ||= {})[d.ok] = !pref.lec[d.ok]; save(); b.setAttribute('aria-pressed', pref.lec[d.ok]); b.textContent = pref.lec[d.ok] ? 'Leçon acquise ✓' : 'Je maîtrise cette leçon'; avance(); }
 };
 //%%NUIT%%
+// Sur l'adresse web, une page gardée en mémoire par l'appareil se met à jour seule, jamais pendant une lecture
+const occupe = () => document.hidden || playing || !$('nuit').hidden || $('side').classList.contains('open');
+async function aJour() {
+  if (!location.hostname.endsWith('.github.io') || occupe()) return;
+  try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = (await r.text()).trim(); if (r.ok && !occupe() && v && v.length < 40 && v !== '%%VERSION%%' && sessionStorage.maj !== v) { sessionStorage.maj = v; location.replace(location.pathname + '?v=' + encodeURIComponent(v)); } } catch {}
+}
+document.addEventListener('visibilitychange', aJour); aJour();
 prep('Husary_64kbps'); prep(pref.rec); modes(); show(pref.s, pref.a);
 })();

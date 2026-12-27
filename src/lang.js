@@ -104,7 +104,7 @@ const plain = s => s.replace(/[^\u0621-\u064A\u0671]/g, '').replace('ٱ', 'ا');
 // Segments d'un mot décrits en français
 function describe(mo, tags) {
   const out = []; 
-  for (let i = 0; i < mo.length; i += 2) {
+  for (let i = 0; i + 1 < mo.length; i += 2) { // [début du morceau, étiquette, …, fin]
     const ar = mo[i], t = parseTag(tags[mo[i + 1]]), d = []; let name, kind = 'part';
     if (t.cat === 'V') {
       kind = 'verb';

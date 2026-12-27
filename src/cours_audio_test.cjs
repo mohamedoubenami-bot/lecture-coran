@@ -1,5 +1,5 @@
 // Teste site/ dans une iframe verrouillée comme la page publiée : aucun média externe autorisé.
-const { chromium } = require('/opt/node22/lib/node_modules/playwright'), http = require('http'), fs = require('fs');
+const { chromium } = require('/home/user/app/src/reseau.cjs'), http = require('http'), fs = require('fs');
 (async () => { const R = '/home/user/app/site/';
   const s = http.createServer((q, r) => { const u = q.url.split('?')[0]; if (u === '/') { r.setHeader('content-type', 'text/html'); return r.end('<body style="margin:0"><iframe sandbox="allow-scripts allow-same-origin" allow="autoplay" src="/index.html" style="border:0;width:100vw;height:100vh">'); }
     try { const b = fs.readFileSync(R + u); r.setHeader('content-type', u.endsWith('mp4') ? 'audio/mp4' : 'text/html'); r.setHeader('content-security-policy', "default-src 'self' 'unsafe-inline' data: blob:"); r.end(b); } catch { r.statusCode = 404; r.end(); } }).listen(8125);

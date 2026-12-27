@@ -1,5 +1,5 @@
 // Lecture suivie : pour chaque quantité et chaque nombre de prières, tout le Coran est lu une fois, sans trou ni répétition ; puis parcours réel dans l'interface.
-const { chromium } = require('/opt/node22/lib/node_modules/playwright'), U = 'file:///tmp/khatma.html';
+const { chromium } = require('/home/user/app/src/reseau.cjs'), U = 'file:///tmp/khatma.html';
 // Copie de test qui expose les fonctions internes
 const fs = require('fs'), H = fs.readFileSync('/home/user/app/dist/lecture-du-coran.html', 'utf8'); if (H.split('const SUNNA').length !== 2) throw 1; fs.writeFileSync('/tmp/khatma.html', H.replace('const SUNNA', 'window.T={nuit,neuve,segs,gi,nv,motsP,FIN,DEB,nSave};const SUNNA'));
 (async () => { const b = await chromium.launch();

@@ -1,5 +1,5 @@
 // Couleurs de l'écran, tajwid avec et sans CSS Highlights, retour au menu
-const { chromium } = require('/opt/node22/lib/node_modules/playwright'); const U = 'file:///home/user/app/dist/lecture-du-coran.html';
+const { chromium } = require('/home/user/app/src/reseau.cjs'); const U = 'file:///home/user/app/dist/lecture-du-coran.html';
 (async () => { const b = await chromium.launch(), ok = (n, x) => console.log(x === true ? 'ok ' : 'NON', n, x === true ? '' : JSON.stringify(x));
  for (const sans of [false, true]) { const c = await b.newContext({ viewport: { width: 834, height: 1112 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), p = await c.newPage(), e = []; p.on('pageerror', x => e.push(x.message));
   if (sans) await p.addInitScript(() => { delete window.Highlight; delete CSS.highlights; Object.defineProperty(CSS, 'highlights', { value: undefined }); });

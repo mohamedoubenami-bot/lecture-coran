@@ -1,5 +1,5 @@
 // Vérifie tous les mots (explications sans erreur) puis l'audio réel.
-const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('/home/user/app/src/reseau.cjs');
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'], proxy: { server: process.env.HTTPS_PROXY } });
   const p = await b.newPage({ viewport: { width: 1280, height: 1300 } }), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));

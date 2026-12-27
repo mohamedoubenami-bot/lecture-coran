@@ -2,7 +2,7 @@
 const nuit = Object.assign({ mode: 'defile', wpm: 50, fat: false, sansF: 0, barre: true, fd: 50, fg: 72, th: 'nuit', ct: '#1a1a1a', cf: '#e8f0e4', auto: true, tr: true, inv: false, v: 0, ici: 7, tours: 0, np: 4, qu: 'h', qn: 1, rep: 's', sw: true, leg: false, libre: {}, fins: [[87, 1, 19, 2], [109, 1, 6, 2], [112, 1, 4, 1]], fait: 0, quand: 0, pos: 0, prog: [] }, store.get('nuit', {}));
 // Un passage : [sourate, du verset, au verset, sorte, suite]. Sorte : 0 = lecture suivie du Coran, 1 = witr, 2 = shafʿ, 3 = choisi à la main. Suite : autres sourates du même passage.
 const DEB = { p: [%%PAGES%%], r: [%%QUARTS%%] }, FIN = 6236; // numéros de verset depuis le début du Coran (0 = 1:1)
-const nSave = () => store.set('nuit', N.sauve ? { ...nuit, ...N.sauve } : nuit), nv = s => S[s - 1][4].length, mots = (s, a, b) => { let n = 0; for (let i = a; i <= b; i++) n += S[s - 1][4][i - 1][0].split(' ').length; return n; };
+const nSave = () => store.set('nuit', N.sauve ? { ...nuit, ...N.sauve } : nuit), nv = s => S[s - 1][4].length, mots = (s, a, b) => { let n = 0; for (let i = a; i <= b; i++) n += S[s - 1][4][i - 1][0]; return n; };
 const MODES = { page: ['Page du mushaf', '15 lignes, coupées comme dans le mushaf de Médine. Vous tournez la page.'], defile: ['Défilement', 'Grand texte qui avance seul à votre vitesse, ou que vous faites glisser.'], grand: ['Un verset à la fois', 'Texte très grand, lisible de loin. Un toucher par verset.'] };
 const THEMES = { blanc: ['Clair', '#111111', '#ffffff'], mushaf: ['Mushaf', '#1b130a', '#fbf4e0'], nuit: ['Sombre', '#e6eeec', '#071519'], doux: ['Sombre doux', '#a3b1b0', '#071519'], noir: ['Noir', '#ffffff', '#000000'], perso: ['Mes couleurs', '', ''] };
 const clair = h => { const n = parseInt(h.slice(1), 16); return .3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255) > 128; };
@@ -15,10 +15,10 @@ const nomP = p => p[4] ? `${nomS(p[0])} à ${nomS(p[4].at(-1)[0])}` : nomS(p[0])
 const sorte = p => p[3] === 1 || p[3] === 2 ? p[3] : 0, rang = k => nuit.prog.slice(0, k + 1).filter(p => sorte(p) === sorte(nuit.prog[k])).length;
 const nomK = k => { if (N.sauve) return 'Lecture'; const g = sorte(nuit.prog[k]), i = rang(k); return g === 1 ? 'Witr' : g === 2 ? `Shafʿ, rakʿa ${i}` : `Prière ${Math.ceil(i / 2)}, rakʿa ${2 - i % 2}`; };
 const nomC = k => { const g = sorte(nuit.prog[k]), i = rang(k); return g === 1 ? 'Witr<small>1 rakʿa</small>' : g === 2 ? `Shafʿ<small>rakʿa ${i}</small>` : `Prière ${Math.ceil(i / 2)}<small>rakʿa ${2 - i % 2}</small>`; };
-const sajda = p => { for (const [s, a, b] of segs(p)) for (let i = a; i <= b; i++) if (S[s - 1][4][i - 1][0].includes('۩')) return p[4] ? `à ${s}:${i}` : `au verset ${i}`; return ''; };
+const sajda = p => { for (const [s, a, b] of segs(p)) for (let i = a; i <= b; i++) if (Q.sj.includes(s + ':' + i)) return p[4] ? `à ${s}:${i}` : `au verset ${i}`; return ''; };
 let edite = -1, PV = null;
 // Tout le Coran en une seule suite de versets : base de chaque sourate, mots cumulés
-function suivi() { if (PV) return PV; const base = [0], w = [0]; S.forEach(s => { base.push(base.at(-1) + s[4].length); s[4].forEach(v => w.push(w.at(-1) + v[0].split(' ').length)); }); return PV = { base, w }; }
+function suivi() { if (PV) return PV; const base = [0], w = [0]; S.forEach(s => { base.push(base.at(-1) + s[4].length); s[4].forEach(v => w.push(w.at(-1) + v[0])); }); return PV = { base, w }; }
 const gi = (s, a) => suivi().base[s - 1] + a - 1, vers = i => { const { base } = suivi(); let s = 1; while (base[s] <= i) s++; return [s, i - base[s - 1] + 1]; };
 const rangDe = (B, i) => { let lo = 0, hi = B.length; while (lo < hi) { const m = (lo + hi) >> 1; B[m] <= i ? lo = m + 1 : hi = m; } return lo; }; // 1 = première page, premier quart…
 const UNITES = { v: ['versets', 1, 2000, 100], p: ['pages', 1, 200, 10], r: ['quarts de ḥizb', 1, 80, 2], h: ['ḥizb', 4, 20, 1], j: ['juzʾ', 8, 10, 1] };
@@ -118,7 +118,7 @@ for (const z of ['page', 'regl']) { $(z).addEventListener('click', clicN); $(z).
 let MU = null;
 async function mushaf() {
   if (MU) return MU; const L = await load('d-mushaf'), V = [], pg = {}; let w = 0;
-  S.forEach((s, i) => s[4].forEach((v, j) => { V.push([w, i + 1, j + 1]); w += v[0].split(' ').length; }));
+  S.forEach((s, i) => s[4].forEach((v, j) => { V.push([w, i + 1, j + 1]); w += v[0]; }));
   let c = 0, vi = 0; const pages = L.map((l, p) => { const o = []; for (let i = 0; i < l.length; i += 2) { const ws = []; for (let n = 0; n < l[i + 1]; n++, c++) { while (vi + 1 < V.length && V[vi + 1][0] <= c) vi++; const [d, s, a] = V[vi]; ws.push([s, a, c - d]); pg[s + ':' + a] ||= p + 1; } o.push([l[i], ws]); } return o; });
   return MU = { pages, pg };
 }
@@ -132,7 +132,7 @@ function lignes(p) { // 15 lignes : mots, nom de sourate ou basmala
 // Lecture plein écran
 const N = { on: false }, X = $('nuit'), BAS = () => esc(mots1(1, 0));
 // Mots i à j d'un verset ; le sens de chaque mot est dessous, visible seulement si « Traduction » est active
-const motsV = (s, a, i = 0, j = 1e4, fin = true) => { const v = brut(s, a), x = affiche(v), w = x.t; return w.slice(i, j).map((t, k) => `<span class="mo">${esc(t)}${fin && i + k === w.length - 1 ? numero(x.f) : ''}<small lang="fr" dir="ltr">${esc(v[3][i + k] || '')}</small></span>${x.s[i + k]}`).join(''); }, BASV = () => motsV(1, 0, 0, 4, false);
+const motsV = (s, a, i = 0, j = 1e4, fin = true) => { const v = brut(s, a), x = affiche(v), w = x.t; return w.slice(i, j).map((t, k) => `<span class="mo">${esc(t)}${fin && i + k === w.length - 1 ? numero(x.f) : ''}<small lang="fr" dir="ltr">${esc(v.brut ? '' : v[3][i + k] || '')}</small></span>${x.s[i + k]}`).join(''); }, BASV = () => motsV(1, 0, 0, 4, false);
 const blocs = k => (nuit.fat && !N.sauve ? [[1, 1, 7]] : []).concat(segs(nuit.prog[k]));
 async function veille(on) { try { if (on) { if (navigator.wakeLock && !N.wl) { N.wl = await navigator.wakeLock.request('screen'); N.wl.addEventListener('release', () => { N.wl = null; }); if (!N.on) N.wl.release(); } } else if (N.wl) await N.wl.release(); } catch { N.wl = null; } }
 document.addEventListener('visibilitychange', () => { if (N.on && !document.hidden) veille(true); });
@@ -141,9 +141,12 @@ function lireLibre() { N.sauve = Object.fromEntries(['prog', 'fait', 'pos', 'ici
 $('plein').onclick = lireLibre;
 const versetVu = () => { const [s, a, b] = nuit.prog[0]; try { return Math.min(b, N.ecran === 'defile' ? a + rangDe(N.ov[0], haut() + N.y0) : N.ecran === 'page' ? MU.pages[N.pp[N.i][0] - 1].flatMap(l => l[1]).find(x => x[0] === s && x[1] >= a)[1] : N.vs[N.i][1] || a); } catch { return a; } };
 async function lireNuit(k) {
-  stop(); hideTip(); N.on = true; try { if (!history.state?.nuit) history.pushState({ nuit: 1 }, ''); } catch {} N.khatma = false; N.foc = scrollY; X.hidden = false; N.fini = false; theme(); document.documentElement.style.overflow = 'hidden';
+  stop(); hideTip(); N.on = true; N.recu = false; try { if (!history.state?.nuit) history.pushState({ nuit: 1 }, ''); } catch {} N.khatma = false; N.foc = scrollY; X.hidden = false; N.fini = false; theme(); document.documentElement.style.overflow = 'hidden';
   try { X.requestFullscreen?.().catch(() => {}); } catch {} veille(true);
-  await mushaf(); await Promise.all([document.fonts.load('40px "Hafs"'), document.fonts.load('40px "Amiri Quran"')]); if (N.on) rakaa(k);
+  X.innerHTML = `<div class="nh"><button data-q="quit" class="f">← Menu</button></div><div class="nz ni"><p role="status">Réception du texte…</p></div>`;
+  await mushaf(); const P = nuit.prog.flatMap(segs), D = new Set([1, ...P.map(x => x[0])]); if (nuit.mode === 'page') for (const [s, a, b] of P) for (let p = MU.pg[s + ':' + a]; p <= MU.pg[s + ':' + b]; p++) MU.pages[p - 1].forEach(l => l[1].forEach(x => D.add(x[0])));
+  try { await Promise.all([...D].map(sourate)); } catch { if (N.on) { X.querySelector('.nz').innerHTML = `<h2>Pas de connexion</h2><p>${HORS}</p><button class="btn">Réessayer</button>`; X.querySelector('.nz button').onclick = () => lireNuit(k); } return; }
+  await Promise.all([document.fonts.load('40px "Hafs"'), document.fonts.load('40px "Amiri Quran"')]); if (N.on) { N.recu = true; rakaa(k); }
 }
 // Le bouton « retour » de la tablette ramène aussi au menu
 addEventListener('popstate', () => quitter(true));
@@ -162,8 +165,9 @@ const resteD = () => { if (!$('nrt') || !N.om) return; const k = N.k, y = haut()
 // 1. page du mushaf
 function vPage() {
   const [p, G] = N.pp[N.i], dans = (s, a) => G.some(b => s === b[0] && a >= b[1] && a <= b[2]), debut = s => G.some(b => b[0] === s && b[1] === 1), LG = lignes(p), t0 = LG.filter(Array.isArray).flat().find(([s, a]) => dans(s, a))[0], der = G.at(-1);
-  cadre(`${nomS(t0)}, page ${p}`, `<div class="nz pm" id="nz" tabindex="-1"><div class="pmi" lang="ar" dir="rtl">${LG.map(l => l.nom ? `<div class="pl0 cn${debut(l.nom) ? '' : ' off'}"><span>سُورَةُ ${esc(S[l.nom - 1][0])}</span></div>` : l.bas ? `<div class="pl0 cc${debut(l.bas) ? '' : ' off'}"><span>${BAS(l.bas)}</span></div>` : `<div class="pl0 l">${l.map(([s, a, k], i) => { const x = affiche(brut(s, a)), suite = i && k && !x.s[k - 1]; return `${suite ? '' : `<span${dans(s, a) ? '' : ' class="off"'}>`}${esc(x.t[k])}${k === x.t.length - 1 ? numero(x.f) : ''}${i < l.length - 1 && k < x.t.length - 1 && !x.s[k] ? '' : '</span>'}`; }).join('')}</div>`).join('')}</div></div>`,
+  cadre(`${nomS(t0)}, page ${p}`, `<div class="nz pm" id="nz" tabindex="-1"><div class="pmi" lang="ar" dir="rtl">${LG.map(l => l.nom ? `<div class="pl0 cn${debut(l.nom) ? '' : ' off'}"><span>سُورَةُ ${esc(S[l.nom - 1][0])}</span></div>` : l.bas ? `<div class="pl0 cc${debut(l.bas) ? '' : ' off'}"><span>${BAS(l.bas)}</span></div>` : `<div class="pl0 l">${l.map(([s, a, k], i) => { const x = affiche(brut(s, a)), suite = i && k && !x.s[k - 1]; return `${suite ? '' : `<span${dans(s, a) ? '' : ' class="off"'}>`}${esc(x.t[k] || '')}${k === x.t.length - 1 ? numero(x.f) : ''}${i < l.length - 1 && k < x.t.length - 1 && !x.s[k] ? '' : '</span>'}`; }).join('')}</div>`).join('')}</div></div>`,
     `<button data-q="av">${N.i < N.pp.length - 1 ? 'Page suivante' : apres()}</button><span>${G[0][0] === 1 && nuit.fat && N.i === 0 ? 'Ensuite : ' + titreP() : `Jusqu’${G.length > 1 ? `à ${nomS(der[0])}, verset ${der[2]}` : `au verset ${der[2]}`}`}</span><button data-q="re"${N.i || N.k ? '' : ' disabled'}>Page précédente</button>`);
+  { const W = LG.filter(Array.isArray).flat(), nu = t => t.replace(/\s/g, ''), lu = nu([...X.querySelectorAll('.pl0.l')].map(e => e.textContent).join('')), rc = nu([...new Set(W.map(w => w[0] + ':' + w[1]))].map(r => { const [s, a] = r.split(':'); return brut(+s, +a)[5]; }).join('')); if (!rc.includes(lu)) X.querySelector('.pmi').innerHTML = `<div class="pl0 l"><span>${esc([...new Set(W.map(w => w[0] + ':' + w[1]))].map(r => brut(...r.split(':').map(Number))[5]).join(' '))}</span></div>`; }
   N.quand = performance.now(); N.bout = N.i === N.pp.length - 1; if (N.bout) [...X.querySelectorAll('.pl0.l')].filter(l => l.querySelector(':scope > span:not(.off)')).at(-1)?.classList.add('gf');
   calePage(); if (nuit.barre) { const M = N.pp.map(([q, H]) => MU.pages[q - 1].flatMap(l => l[1]).filter(([x, y]) => H.some(b => x === b[0] && y >= b[1] && y <= b[2]))), T = M.slice(N.i).flat(); reste(T.length, new Set(T.map(x => x[0] + ':' + x[1])).size, M.flat().length); }
 }
@@ -179,7 +183,9 @@ function calePage() { // la ligne la plus longue remplit la largeur ; 15 lignes 
 // Toute la nuit se suit dans un seul texte ; un gros trait marque la fin de chaque passage et arrête le défilement
 function vDefile(bout) {
   N.mk = nuit.prog.map((_, k) => blocs(k).reduce((n, b) => n + mots(...b), 0)); N.om = null;
-  cadre(titreP(), `<div class="nz df" id="nz" tabindex="-1"><div class="dfi" lang="ar" dir="rtl">${nuit.prog.map((_, k) => `<section>${blocs(k).map((b, i) => `${i || b[1] === 1 ? `<p class="cn"><span>سُورَةُ ${esc(S[b[0] - 1][0])}</span></p>` : ''}${b[1] === 1 && b[0] !== 1 && b[0] !== 9 ? `<p>${BASV(b[0])}</p>` : ''}<p>${Array.from({ length: b[2] - b[1] + 1 }, (_, j) => motsV(b[0], b[1] + j)).join(' ')}</p>`).join('')}</section><div class="trt" role="separator"></div>`).join('')}</div></div><div class="v1" aria-hidden="true"></div><div class="v2" aria-hidden="true"></div>`, '');
+  cadre(titreP(), `<div class="nz df" id="nz" tabindex="-1"><div class="dfi" lang="ar" dir="rtl">${nuit.prog.map((_, k) => `<section>${blocs(k).map((b, i) => `${i || b[1] === 1 ? `<p class="cn"><span>سُورَةُ ${esc(S[b[0] - 1][0])}</span></p>` : ''}${b[1] === 1 && b[0] !== 1 && b[0] !== 9 ? `<p>${BASV(b[0])}</p>` : ''}<p class="vs">${Array.from({ length: b[2] - b[1] + 1 }, (_, j) => motsV(b[0], b[1] + j)).join(' ')}</p>`).join('')}</section><div class="trt" role="separator"></div>`).join('')}</div></div><div class="v1" aria-hidden="true"></div><div class="v2" aria-hidden="true"></div>`, '');
+  // même contrôle qu'en Lecture : chaque passage affiché = texte reçu, sinon le texte reçu est montré seul
+  X.querySelectorAll('section').forEach((x, k) => { const P = [...x.querySelectorAll('p.vs')]; blocs(k).forEach((b, i) => { const t = S[b[0] - 1][4].slice(b[1] - 1, b[2]).map(d => d[5]).join(' '); if (montre(P[i]) !== t) P[i].textContent = t; }); });
   barreD(); caleDefile(bout ? { s: N.k } : { d: N.k });
   $('nz').onscroll = () => { suivreD(); clearTimeout(N.sc); N.sc = setTimeout(() => { if (N.on && !N.go && !N.fini && N.ecran === 'defile') pose(); }, 3000); if (performance.now() - (N.tr0 || 0) > 300) { N.tr0 = performance.now(); resteD(); } };
   N.att = 4000; if (nuit.auto && !bout) demarre(); else arret();
@@ -241,6 +247,7 @@ function vGrand() {
 }
 const resteV = () => { if (!nuit.barre) return; const W = N.vs.map(([s, a]) => a ? mots(s, a, a) : 4), som = A => A.reduce((x, y) => x + y, 0); reste(som(W.slice(N.i)) - W[N.i] * N.c / N.n, N.vs.slice(N.i).filter(x => x[1]).length, som(W)); };
 function avancer(d) {
+  if (!N.recu) return; // le texte n'est pas encore arrivé
   if (N.fini) return d > 0 ? null : rakaa(N.k, true); const z = $('nz');
   if (N.ecran === 'defile' && !nuit.auto) return d > 0 && arrive() && derniere() ? finNuit() : z.scrollBy({ top: d * 2 * N.lh });
   if (N.ecran === 'defile') return d > 0 ? bascule() : (figer(), z.scrollBy({ top: -2 * N.lh }));

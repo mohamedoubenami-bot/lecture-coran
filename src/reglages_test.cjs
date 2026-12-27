@@ -1,5 +1,5 @@
 // Fenêtre Réglages identique partout, et lecture plein écran depuis l'onglet Lecture sans toucher au programme du tahajjud
-const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('/home/user/app/src/reseau.cjs');
 (async () => { const b = await chromium.launch(), ok = (n, x) => console.log(x === true ? 'ok ' : 'NON', n, x === true ? '' : JSON.stringify(x));
  for (const [w, h] of [[800, 1232], [1232, 800], [390, 844]]) { const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true }), p = await c.newPage(), e = []; p.on('pageerror', x => e.push(x.message)); await p.goto('file:///home/user/app/dist/lecture-du-coran.html'); await p.waitForSelector('.v');
   const bg = s => p.evaluate(s => getComputedStyle(document.querySelector(s)).backgroundColor, s), larg = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);

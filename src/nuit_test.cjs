@@ -1,5 +1,5 @@
 // Mode tahajjud : programme, trois affichages, enchaînement, à trois tailles d'écran.
-const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('/home/user/app/src/reseau.cjs');
 (async () => { const b = await chromium.launch(), T = [['tab', 834, 1112], ['pays', 1194, 834], ['tel', 390, 844], ['ord', 1440, 900]];
  await Promise.all(T.map(async ([n, w, h]) => { const log = [], p = await b.newPage({ viewport: { width: w, height: h } }), e = []; p.on('pageerror', x => e.push(x.message)); const ok = (t, v) => log.push(`${v === true ? 'ok  ' : 'NON '} ${t}${v === true ? '' : ' : ' + JSON.stringify(v)}`);
  await p.addInitScript(o => localStorage.getItem('coran.nuit') || localStorage.setItem('coran.nuit', JSON.stringify(o)), { v: 2, quand: 9e15, prog: [[67, 1, 12, 0], [67, 13, 30, 0], [32, 1, 15, 0], [32, 16, 30, 0], [87, 1, 19, 2], [109, 1, 6, 2], [112, 1, 4, 1]] });

@@ -1,7 +1,7 @@
 // Gros trait à la fin de chaque passage : le défilement s'y arrête, on revient relire, puis « Lecture » passe à la suite.
 // L'horloge simulée ne fait pas avancer les animations du navigateur : on les avance du même temps, seconde par seconde
 const avance = async (p, ms) => { for (let r = ms; r > 0; r -= 1000) { const n = Math.min(1000, r); if (!await p.evaluate(n => { const A = document.getAnimations().filter(a => a.playState === 'running'); A.forEach(a => a.currentTime = (a.currentTime || 0) + n); return A.length; }, n)) { await p.clock.runFor(n); if (!await p.evaluate(() => document.getAnimations().length) && r > 5000) { await p.clock.runFor(r - n); return; } } else await p.clock.runFor(n); } };
-const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('/home/user/app/src/reseau.cjs');
 const U = 'file:///home/user/app/dist/lecture-du-coran.html', PROG = [[103, 1, 3, 3], [67, 1, 6, 3], [112, 1, 4, 1]];
 (async () => { const b = await chromium.launch(); await Promise.all([['defile', true], ['defile', false], ['page', true], ['grand', true]].map(async ([m, auto]) => {
   const p = await b.newPage({ viewport: { width: 834, height: 1112 } }), e = [], ok = (t, v) => console.log(v ? 'ok ' : 'NON', m, auto ? '' : 'doigt', t); p.on('pageerror', x => e.push(x.message));

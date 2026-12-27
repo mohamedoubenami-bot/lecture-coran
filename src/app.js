@@ -17,7 +17,7 @@ async function load(id) {
   return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
 }
 let Q; try { Q = await load('d-quran'); } catch (e) { $('sub').textContent = 'Ce navigateur est trop ancien pour ouvrir l’application. Mettez-le à jour (Chrome, Edge, Firefox ou Safari récents).'; return; }
-const S = Q.s, TAGS = Q.t, times = {};
+const S = Q.s, TAGS = Q.t, TJ = await load('d-tajwid'), times = {};
 const timing = async r => times[r] ||= RECIT.find(x => x[0] === r)[2] ? load('d-t_' + r).then(d => d.map(s => s.map(a => { let p = 0; return a.map(x => p += x); }))) : Promise.resolve(null);
 
 const inlOf = a => { const o = new Set(); a[4].forEach((m, k) => { for (let i = 1; i < m.length; i += 2) if (/\|INL/.test(TAGS[m[i]])) o.add(k); }); return o; };
@@ -29,11 +29,12 @@ function verse(s, a) { // mots, lettres analysées
   const d = brut(s, a), words = d[0].split(' '), aff = affiche(d), L = analyse(words, inlOf(d)).filter(l => !l.stop), all = [];
   words.forEach((_, k) => { const T = L.filter(l => l.w === k), st = aligner(T, aff.t[k]).stops.map(x => ({ ...x, w: k, d: [], c: x.b })); // positions et signes d'arrêt du mot affiché
     for (const l of T) { while (st.length && !l.cache && st[0].i < l.i) all.push(st.shift()); all.push(l); } all.push(...st); });
+  const M = TJ.v[(a ? s : 1) - 1][(a || 1) - 1]; // règles de tajwid : uniquement celles marquées par Quran.com, sur les lettres qu'il marque
+  for (const l of L) { l.r = []; delete l.from; const m = M[l.w]; for (let i = 0; i < m.length; i += 2) if (m[i] >= l.i && m[i] < l.j) { const r = REGLE[TJ.c[m[i + 1]]]; if (!l.r.includes(r)) l.r.push(r); } }
   const o = { d, words, aff, all, L };
   if (cache.size > 400) cache.clear(); cache.set(key, o); return o;
 }
-const colorOf = l => { for (const g of ['m6', 'm4', 'm2', 'gh', 'q', 'm1', 'mu', 'tf']) if (l.r.some(r => RULES[r] && RULES[r][1] === g && !(r === 'idghaam_no_ghunnah' && isTanwin(l)))) // la lettre qui porte le tanwin se prononce : pas de gris
-    return g; return ''; };
+const colorOf = l => ['m6', 'm4', 'm2', 'gh', 'q', 'm1', 'mu'].find(g => l.r.some(r => RULES[r][1] === g)) || '';
 
 // --- Couleurs : CSS Highlights, qui ne casse pas l'attache des lettres ---
 const HL = {}; if (self.CSS && CSS.highlights && self.Highlight) for (const g in GROUPS) CSS.highlights.set(g, HL[g] = new Highlight());
@@ -63,7 +64,7 @@ function repaint() { clearHL(); document.querySelectorAll('.vv').forEach(e => { 
 const lettres = (v, k) => v.all.filter(l => l.w === k && !l.cache); // lettres visibles d'un mot
 const mots1 = (s, a, i = 0, j = 1e4) => { const x = affiche(brut(s, a)); return x.t.slice(i, j).map((w, k) => w + (i + k + 1 < Math.min(j, x.t.length) ? x.s[i + k] : '')).join(''); };
 const gloss = (d, k) => d[3][k];
-const wordsHTML = (s, a) => { const d = brut(s, a), x = affiche(d); return `<p class="ar vv" lang="ar" data-s="${s}" data-a="${a}">` + x.t.map((w, k) => `<span class="w" role="button" tabindex="0" data-k="${k}"><span>${esc(w)}</span><small class="ph" lang="ar-Latn">${esc(phonDe(d, k))}</small><small class="gl">${esc(gloss(d, k))}</small></span>` + x.s[k]).join('') + (a ? `<span class="fv">${x.f}</span>` : '') + '</p>'; };
+const wordsHTML = (s, a) => { const d = brut(s, a), x = affiche(d); return `<p class="ar vv" lang="ar" data-s="${s}" data-a="${a}">` + x.t.map((w, k) => `<span class="w" role="button" tabindex="0" data-k="${k}"><span>${esc(w)}</span><small class="ph" lang="ar-Latn">${esc(d[2][k])}</small><small class="gl">${esc(gloss(d, k))}</small></span>` + x.s[k]).join('') + (a ? `<span class="fv">${x.f}</span>` : '') + '</p>'; };
 // Boutons d'un verset : une icône, et son nom pour l'infobulle et les lecteurs d'écran
 const ICO = { play: ['Écouter ce verset', '<path d="M8 5l11 7-11 7z" fill="currentColor"/>'], rec: ['M’enregistrer', '<g class="mic"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></g><rect class="stp" x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/>'], lu: ['Je sais le lire', '<path d="M5 12.5l4.5 4.5L19 7.5"/>'], rev: ['À revoir', '<path d="M7 4h10v16l-5-4-5 4z"/>'] };
 const btnV = (t, on) => `<button data-do="${t}" title="${ICO[t][0]}" aria-label="${ICO[t][0]}"${on === undefined ? '' : ` aria-pressed="${on}"`}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[t][1]}</svg></button>`;
@@ -276,14 +277,15 @@ function hover(e) {
   ring.hidden = !h.box; ring.style.cssText = `left:${b.x - 4}px;top:${b.y - 4}px;width:${b.w + 8}px;height:${b.h + 8}px`;
 }
 document.addEventListener('pointermove', hover); document.addEventListener('scroll', hideTip, true); document.addEventListener('pointerdown', hideTip); document.documentElement.addEventListener('pointerleave', hideTip);
-// Phonétique du mot : celle de Quran.com, telle quelle. Sur 34 débuts de mots en ٱ elle contredit la règle : on ne montre alors rien.
-const phonDe = (d, k) => { const t = d[2][k], w = d[0].split(' ')[k].replace(/^۞\s*/, ''); if (w[0] !== 'ٱ' || !/^[aiu]/.test(t)) return t; const r = depart(w, TAGS[d[4][k][1]] || ''); return r?.v && r.v.replace('ou', 'u') !== t[0] ? '' : t; };
+// Grammaire : étiquettes du Quranic Arabic Corpus, traduites une à une, posées sur le morceau du mot affiché
+const segsDe = (v, k) => { const S1 = describe(v.d[4][k], TAGS); couper(v.L.filter(l => l.w === k), v.aff.t[k], v.words[k], S1).forEach((t, i) => S1[i].vu = t); return S1; };
 function detail() {
-  const { s, a, k } = cur, v = verse(s, a), d = v.d, letters = lettres(v, k);
-  $('det').innerHTML = `<div><div class="big" lang="ar" id="big"><span>${esc(v.aff.t[k])}</span></div><p class="gloss">${esc(gloss(d, k))}</p><p class="phon" lang="ar-Latn">${esc(phonDe(d, k))}</p>
+  const { s, a, k } = cur, v = verse(s, a), d = v.d, letters = lettres(v, k), segs = segsDe(v, k), root = segs.map(x => x.t.ROOT).find(Boolean), lem = (segs.find(x => x.t.stem) || segs[0]).t.LEM;
+  $('det').innerHTML = `<div><div class="big" lang="ar" id="big"><span>${esc(v.aff.t[k])}</span></div><p class="gloss">${esc(gloss(d, k))}</p><p class="phon" lang="ar-Latn">${esc(d[2][k])}</p>
 <div class="row"><button class="btn" id="w1">Écouter le mot</button><button class="btn s" id="w2">Lentement</button></div><p id="snd" role="status"></p></div>
 <div><h2>Lettres et signes</h2><div class="tiles">${letters.map((l, i) => l.dans ? '' : `<div class="tile"><button lang="ar" data-i="${i}" data-m="">${esc(l.stop && l.b !== '۞' && l.b !== '۩' ? tileMark(l.b) : l.c)}</button>${l.d.filter(x => x.m).map(x => `<button lang="ar" data-i="${i}" data-m="${x.m}" aria-label="${esc((MARKS[x.m] || ['signe'])[0])}">${signe(l, x, v)}</button>`).join('')}</div>`).join('')}</div><div id="un" class="card" aria-live="polite"></div></div>
-<div><h2>Grammaire</h2><p>Masquée pour l’instant. Elle reviendra quand elle sera reprise d’une source vérifiée.</p>
+<div><h2>Grammaire</h2>${segs.map(x => `<div class="sg"><i lang="ar" class="q">${esc(x.vu)}</i><div><b>${esc(x.name)}</b>${x.d.length ? '<br>' + esc(x.d.join(', ')) : ''}</div></div>`).join('')}
+${lem ? `<div class="sg"><i lang="ar">${esc(lem)}</i><div><b>Forme du dictionnaire</b></div></div>` : ''}${root ? `<div class="sg"><i lang="ar">${esc([...root].join(' '))}</i><div><b>Racine</b></div></div>` : ''}<p class="src">Source : <a href="https://corpus.quran.com/wordmorphology.jsp?location=(${s}:${a || 1}:${k + 1})">Quranic Arabic Corpus</a>, traduit en français.</p>
 <p class="src">Sourate ${s}, ${a ? `verset ${a}` : 'basmala'}, mot ${k + 1}</p></div>`;
   $('w1').onclick = () => playWord(s, a, k, 1); $('w2').onclick = () => playWord(s, a, k, .6);
   $('big').onclick = e => { const h = hit($('big').firstChild.firstChild, v.aff.t[k], letters, e.clientX, e.clientY); if (h) { cur.l = h.l; cur.m = h.m; one(); } };
@@ -300,11 +302,11 @@ function one() {
   if (l.stop) h = `<h3>${STOPS[l.b][0]} <span lang="ar">${tileMark(l.b)}</span></h3><p>${GUIDE[l.b].b}</p>` + more(l.b);
   else {
     if (m) {
-      const M = MARKS[m] || ['signe', '', '', ''], tan = TANWIN.includes(m), rs = (m === '\u0622' ? L[l.k + 1].r : l.r).filter(r => m === '\u0622' ? /^madd/.test(r) : tan ? /ikhfa$|iqlab|idghaam_(no_)?ghunnah|izhar$|tanwin/.test(r) : m === A.MADDA ? /^madd/.test(r) : m === A.SUKUN ? /qalq|izhar|leen|ikhfa|iqlab/.test(r) : m === A.SHADDA ? /ghunnah|lam_/.test(r) : m === 'ۜ' ? /sak|sad/.test(r) : m === 'ۢ' || m === 'ۭ' ? /iqlab/.test(r) : false);
+      const M = MARKS[m] || ['signe', '', '', ''], tan = TANWIN.includes(m), rs = (m === '\u0622' ? letters.find(x => x.dans === l)?.r || [] : l.r).filter(r => m === '\u0622' ? /^madd/.test(r) : tan ? /ikhfa$|iqlab|idghaam_(no_)?ghunnah|izhar$|tanwin/.test(r) : m === A.MADDA ? /^madd/.test(r) : m === A.SUKUN ? /qalq|izhar|leen|ikhfa|iqlab/.test(r) : m === A.SHADDA ? /ghunnah|lam_/.test(r) : m === 'ۜ' ? /sak|sad/.test(r) : m === 'ۢ' || m === 'ۭ' ? /iqlab/.test(r) : false);
       h = `<h3>${M[0][0].toUpperCase() + M[0].slice(1)} <span lang="ar">${M[1]}</span></h3>${GUIDE[m] ? `<p>${GUIDE[m].b}</p>` : ''}` + dl([['Prononciation', `${GUIDE[m] ? '' : M[2]}${tanNote(l, m)}`], ['Tajwid', rules(rs)]]) + more(m);
     } else {
       const N = LETTERS[l.b] || ['lettre', '', '', ''];
-      h = `<h3>${N[0][0].toUpperCase() + N[0].slice(1)} <span lang="ar" class="q">${esc(l.c)}</span></h3>${GUIDE[l.b] ? `<p>${GUIDE[l.b].b}</p>` : ''}` + dl([['Prononciation', GUIDE[l.b] ? '' : N[3]], ['D’où sort le son', N[2] && N[2][0].toUpperCase() + N[2].slice(1) + '.'], ['Tajwid', rules(l.r) + (l.from ? rules([l.from]).replace('. ', '. La lettre précédente se fond dans celle-ci. ') : '')]]) + laHTML(l, letters, L) + more(l.b);
+      h = `<h3>${N[0][0].toUpperCase() + N[0].slice(1)} <span lang="ar" class="q">${esc(l.c)}</span></h3>${GUIDE[l.b] ? `<p>${GUIDE[l.b].b}</p>` : ''}` + dl([['Prononciation', GUIDE[l.b] ? '' : N[3]], ['D’où sort le son', N[2] && N[2][0].toUpperCase() + N[2].slice(1) + '.'], ['Tajwid', rules(l.r)]]) + laHTML(l, letters, L) + more(l.b);
     }
     $('un').innerHTML = h; laPaint(); return;
   }
@@ -361,10 +363,10 @@ let vue = 'lire';
 const regle = x => { const [n, ...d] = x.split(' :: '); return d.length ? `<b>${arTxt(n)}.</b> ${arTxt(d.join(''))}` : arTxt(x); };
 const nom = z => { const [n, ar, d] = z.split('|'); return `<p class="nom">Nom de la règle : <b>${esc(n)}</b> <bdi lang="ar">${ar}</bdi> <span>(${esc(d)})</span></p>`; };
 const methode = ([t, li, suite]) => `<div class="meth"><p><b>${arTxt(t)}</b></p><ol>${li.map(x => typeof x === 'string' ? `<li>${arTxt(x)}</li>` : `<li>${arTxt(x[0])}<ul>${x.slice(1).map(y => `<li>${arTxt(y)}</li>`).join('')}</ul></li>`).join('')}</ol>${suite ? `<p>8 mots font exception. <button class="btn s" data-aller="lec${suite}">Voir la leçon ${suite + 1}</button></p>` : ''}</div>`;
-const lecon = (l, i) => `<section class="lec" id="lec${i}"><div><h3>${i + 1}. ${arTxt(l.t)}</h3>${nom(l.z)}<p class="ret">${arTxt(l.b)}</p>${l.m ? methode(l.m) : ''}${l.x.length ? `<ul>${l.x.map(x => `<li>${regle(x)}</li>`).join('')}</ul>` : ''}${cas(l.k)}${l.c.length ? `<p class="coul">${l.c.map(g => `<span><i class="dot" style="--c:var(--${g})"></i>${GROUPS[g].split(' :')[0]}</span>`).join('')}</p>` : ''}${l.n ? `<p>${l.n}</p>` : ''}<p><b>L’erreur fréquente.</b> ${arTxt(l.f)}</p><p><b>À vous.</b> ${arTxt(l.g[1])}</p><div class="row"><button class="btn" data-va="${l.g[0]},1">Ouvrir la sourate ${l.g[0]}</button><button class="btn s" data-ok="${i}" aria-pressed="${!!pref.lec?.[i]}">${pref.lec?.[i] ? 'Leçon acquise ✓' : 'Je maîtrise cette leçon'}</button></div></div><div><h4>Exemples <small>${l.r ? `${fr(nb(...l.r))} endroits dans le Coran` : l.v || ''}</small></h4><ul class="exs">${l.e.map(exemple).join('')}</ul></div></section>`;
+const lecon = (l, i) => `<section class="lec" id="lec${i}"><div><h3>${i + 1}. ${arTxt(l.t)}</h3>${nom(l.z)}<p class="ret">${arTxt(l.b)}</p>${l.m ? methode(l.m) : ''}${l.x.length ? `<ul>${l.x.map(x => `<li>${regle(x)}</li>`).join('')}</ul>` : ''}${cas(l.k)}${l.c.length ? `<p class="coul">${l.c.map(g => `<span><i class="dot" style="--c:var(--${g})"></i>${GROUPS[g].split(' :')[0]}</span>`).join('')}</p>` : ''}${l.n ? `<p>${l.n}</p>` : ''}<p><b>L’erreur fréquente.</b> ${arTxt(l.f)}</p><p><b>À vous.</b> ${arTxt(l.g[1])}</p><div class="row"><button class="btn" data-va="${l.g[0]},1">Ouvrir la sourate ${l.g[0]}</button><button class="btn s" data-ok="${i}" aria-pressed="${!!pref.lec?.[i]}">${pref.lec?.[i] ? 'Leçon acquise ✓' : 'Je maîtrise cette leçon'}</button></div></div><div><h4>Exemples <small>${l.v || ''}</small></h4><ul class="exs">${l.e.map(exemple).join('')}</ul></div></section>`;
 const avance = () => { const n = LECONS.filter((_, i) => pref.lec?.[i]).length; $('avance').innerHTML = `<label>${n} leçon${n > 1 ? 's' : ''} sur ${LECONS.length}<progress max="${LECONS.length}" value="${n}"></progress></label>`; };
 function pageCours() {
-  $('page').innerHTML = `<h1>Cours de tajwid</h1><p class="intro">Une leçon = une règle. Lisez-la, écoutez les exemples, puis entraînez-vous sur la sourate proposée.</p><div id="avance"></div><nav aria-label="Leçons">${LECONS.map((l, i) => `<button data-aller="lec${i}">${i + 1}. ${arTxt(l.t)}</button>`).join('')}</nav><section class="lec" id="signes"><div><h3>Les signes à connaître avant de commencer</h3><p>Les leçons emploient tous ces signes. Revenez ici si vous en oubliez un.</p></div>${cas(SIGNES.map(([c, n, x, l]) => [c, n, x + (l ? ` <small>Leçon ${l}</small>` : ''), '', '']))}</section>${PARTIES.map(([t, d], p) => `<h2>${t}</h2><p class="intro">${d}</p>${LECONS.map((l, i) => l.p === p ? lecon(l, i) : '').join('')}`).join('')}<p class="src">Les nombres viennent d’un comptage automatique des règles dans tout le texte. Ce cours suit la lecture de Hafs d’après ʿÂṣim. Il n’a pas été relu par un enseignant : faites corriger votre lecture par quelqu’un.</p>`; avance();
+  $('page').innerHTML = `<h1>Cours de tajwid</h1><p class="intro">Une leçon = une règle. Lisez-la, écoutez les exemples, puis entraînez-vous sur la sourate proposée.</p><div id="avance"></div><nav aria-label="Leçons">${LECONS.map((l, i) => `<button data-aller="lec${i}">${i + 1}. ${arTxt(l.t)}</button>`).join('')}</nav><section class="lec" id="signes"><div><h3>Les signes à connaître avant de commencer</h3><p>Les leçons emploient tous ces signes. Revenez ici si vous en oubliez un.</p></div>${cas(SIGNES.map(([c, n, x, l]) => [c, n, x + (l ? ` <small>Leçon ${l}</small>` : ''), '', '']))}</section>${PARTIES.map(([t, d], p) => `<h2>${t}</h2><p class="intro">${d}</p>${LECONS.map((l, i) => l.p === p ? lecon(l, i) : '').join('')}`).join('')}<p class="src">Ce cours suit la lecture de Hafs d’après ʿÂṣim. Il n’a pas été relu par un enseignant : faites corriger votre lecture par quelqu’un.</p>`; avance();
 }
 function pageSubtil() {
   const symb = [...Object.keys(MARKS).filter(c => !'ًٌٍَُِْۭ'.includes(c)), 'ٰ', 'ۥ', 'ۦ', 'ٱ', 'ة', 'ى', 'ء'];

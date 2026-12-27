@@ -57,6 +57,8 @@ const STOPS = {
   'ۖ': ['ṣalâ (صلى)', 'Arrêt permis, mais il vaut mieux continuer.'], 'ۗ': ['qalâ (قلى)', 'Continuer est permis, mais il vaut mieux s’arrêter.'], 'ۘ': ['mîm', 'Arrêt obligatoire : continuer pourrait changer le sens.'], 'ۙ': ['lâ', 'Ne pas s’arrêter ici.'], 'ۚ': ['jîm', 'Arrêt permis : s’arrêter ou continuer, au choix.'], 'ۛ': ['trois points', 'Ils vont par deux : on s’arrête sur l’un des deux endroits, pas sur les deux.'], '۞': ['rubʿ al-ḥizb', 'Repère de division du Coran (quart de ḥizb). Ne se prononce pas.'], '۩': ['sajda', 'Verset de prosternation.'],
 };
 // clé : [nom, groupe de couleur, explication, durée]
+// Correspondance entre les 18 règles marquées par Quran.com et leur nom ici
+const REGLE = { ham_wasl: 'hamzat_wasl', laam_shamsiyah: 'lam_shamsiyyah', slnt: 'silent', madda_normal: 'madd_2', madda_permissible: 'madd_246', madda_necessary: 'madd_6', madda_obligatory_mottasel: 'madd_muttasil', madda_obligatory_monfasel: 'madd_munfasil', ghunnah: 'ghunnah', ikhafa: 'ikhfa', idgham_ghunnah: 'idghaam_ghunnah', idgham_shafawi: 'idghaam_shafawi', ikhafa_shafawi: 'ikhfa_shafawi', iqlab: 'iqlab', idgham_wo_ghunnah: 'idghaam_no_ghunnah', idgham_mutajanisayn: 'idghaam_mutajanisayn', idgham_mutaqaribayn: 'idghaam_mutaqaribayn', qalaqah: 'qalqalah' };
 const RULES = {
   ghunnah: ['Ghunna', 'gh', 'Noun ou mîm portant une shadda : faites résonner le son dans le nez.', '2 temps'],
   ikhfa: ['Ikhfâʾ', 'gh', 'Noun sans voyelle ou tanwin devant l’une des 15 lettres d’ikhfâʾ : le « n » est caché, la langue ne touche pas le palais et le nez résonne.', '2 temps'],
@@ -64,45 +66,25 @@ const RULES = {
   iqlab: ['Iqlâb', 'gh', 'Noun sans voyelle ou tanwin devant un bâʾ : le « n » devient « m », avec résonance dans le nez.', '2 temps'],
   idghaam_ghunnah: ['Idghâm avec ghunna', 'gh', 'Noun sans voyelle ou tanwin devant ي ن م و au mot suivant : le « n » se fond dans cette lettre, avec résonance dans le nez.', '2 temps'],
   idghaam_shafawi: ['Idghâm shafawi', 'gh', 'Mîm sans voyelle devant un autre mîm : les deux se fondent en un seul mîm appuyé, avec résonance dans le nez.', '2 temps'],
-  idghaam_no_ghunnah: ['Idghâm sans ghunna', 'mu', 'Noun sans voyelle ou tanwin devant ل ou ر : le « n » disparaît entièrement dans la lettre suivante, sans résonance dans le nez.', ''],
-  idghaam_mutamathilayn: ['Idghâm de deux lettres identiques', 'mu', 'La même lettre se suit, la première sans voyelle : on ne lit qu’une seule lettre appuyée.', ''],
+  idghaam_no_ghunnah: ['Idghâm sans ghunna', '', 'Noun sans voyelle ou tanwin devant ل ou ر : le « n » disparaît entièrement dans la lettre suivante, sans résonance dans le nez.', ''],
   idghaam_mutajanisayn: ['Idghâm de même point de sortie', 'mu', 'Les deux lettres sortent du même endroit : la première se fond dans la seconde.', ''],
   idghaam_mutaqaribayn: ['Idghâm de lettres proches', 'mu', 'Les deux lettres sortent d’endroits voisins : la première se fond dans la seconde.', ''],
-  izhar: ['Iẓhâr', '', 'Noun sans voyelle ou tanwin devant une lettre de la gorge (ء ه ع ح غ خ) : le « n » se prononce clairement, sans l’allonger.', ''],
-  izhar_mutlaq: ['Iẓhâr absolu', '', 'Le noun et la lettre suivante sont dans le même mot : le « n » reste clair.', ''],
-  izhar_shafawi: ['Iẓhâr shafawi', '', 'Mîm sans voyelle devant toute lettre autre que ب et م : le « m » se prononce clairement.', ''],
-  tanwin_wasl: ['Noun de liaison', '', 'Le tanwin rencontre une hamzat al-waṣl : en liaison, son « n » prend le plus souvent une kasra (« ni »).', ''],
-  qalqalah: ['Qalqala', 'q', 'Une des lettres ق ط ب ج د sans voyelle : la lettre rebondit légèrement, sans ajouter de vraie voyelle.', ''],
-  qalqalah_waqf: ['Qalqala à l’arrêt', 'q', 'En fin de verset on s’arrête : la voyelle finale tombe et la lettre (ق ط ب ج د) rebondit nettement.', ''],
+  qalqalah: ['Qalqala', 'q', 'Une des lettres ق ط ب ج د sans voyelle, ou sur laquelle on s’arrête : la lettre rebondit légèrement, sans ajouter de vraie voyelle.', ''],
   madd_2: ['Madd naturel', 'm1', 'Prolongation de base de la voyelle.', '2 temps'],
   madd_246: ['Madd ʿâriḍ', 'm2', 'En s’arrêtant à la fin du verset, la dernière lettre perd sa voyelle : la prolongation qui précède peut s’étendre.', '2, 4 ou 6 temps'],
-  madd_leen: ['Madd lîn', 'm2', 'Wâw ou yâʾ avec soukoun après une fatha, juste avant la dernière lettre : à l’arrêt, on peut prolonger.', '2, 4 ou 6 temps'],
   madd_munfasil: ['Madd munfaṣil', 'm4', 'La lettre de prolongation finit un mot (ou « yâ », « hâ » au début du mot) et une hamza commence le suivant.', '4 ou 5 temps'],
   madd_muttasil: ['Madd muttaṣil', 'm4', 'La lettre de prolongation est suivie d’une hamza dans le même mot : prolongation obligatoire.', '4 ou 5 temps'],
   madd_6: ['Madd lâzim', 'm6', 'La prolongation est suivie d’un soukoun permanent ou d’une shadda : durée maximale obligatoire.', '6 temps'],
-  madd_iwad: ['Madd ʿiwaḍ', 'm1', 'En s’arrêtant sur ce mot, le tanwin « an » se remplace par un « â » long.', '2 temps à l’arrêt'],
-  madd_coupe: ['Prolongation supprimée', 'mu', 'Une hamzat al-waṣl suit : en liaison, la voyelle longue se raccourcit. Elle redevient longue si l’on s’arrête ici.', ''],
-  silah: ['Ṣila', '', 'Le « h » de « lui » est entre deux lettres portant une voyelle : sa voyelle s’allonge en liaison.', ''],
-  leen: ['Lettre lîn', '', 'Wâw ou yâʾ avec soukoun après une fatha : son doux, « aw » ou « ay ».', ''],
   hamzat_wasl: ['Hamzat al-waṣl', 'mu', 'Ne se prononce pas en liaison. Elle se lit seulement si l’on commence par ce mot.', ''],
   lam_shamsiyyah: ['Lâm solaire', 'mu', 'Le lâm de l’article ne se prononce pas : il se fond dans la lettre suivante, qui prend une shadda.', ''],
   silent: ['Lettre muette', 'mu', 'Cette lettre s’écrit mais ne se prononce pas.', ''],
-  alif_tanwin: ['Alif support du tanwin', 'mu', 'Ne se prononce pas en liaison. Si l’on s’arrête, le tanwin « an » devient « â ».', ''],
-  alif_waqf: ['Alif d’arrêt', 'mu', 'Ne se lit pas en liaison ; se lit « â » si l’on s’arrête.', ''],
-  tafkhim: ['Tafkhîm', '', 'Lettre épaisse (خ ص ض غ ط ق ظ) : elle se prononce toujours épaisse, bouche pleine.', ''],
-  ra_heavy: ['Râʾ épais', 'tf', 'Avec fatha ou damma, ou sans voyelle après elles, le râʾ est épais.', ''],
-  ra_light: ['Râʾ fin', '', 'Avec une kasra, ou sans voyelle après une kasra ou un yâʾ, le râʾ est fin.', ''],
-  lam_heavy: ['Lâm d’Allah épais', '', 'Après une fatha ou une damma, le lâm du nom d’Allah est épais.', ''],
-  lam_light: ['Lâm d’Allah fin', '', 'Après une kasra, le lâm du nom d’Allah reste fin.', ''],
-  sakt: ['Sakt', '', 'Très courte pause, sans reprendre son souffle, avant de continuer.', ''],
-  sad_sin: ['Ṣâd lu « s »', '', 'Le petit sîn indique que ce ṣâd se lit « s » dans la lecture de Hafs.', ''],
 };
 // Code couleur des mushafs de tajwid imprimés (Dar al-Maʿrifa)
-const GROUPS = { m6: 'Rouge foncé : prolongation obligatoire de 6 temps', m4: 'Rouge vif : prolongation de 4 ou 5 temps', m2: 'Orange : prolongation de 2, 4 ou 6 temps, au choix', m1: 'Jaune doré : prolongation normale de 2 temps', gh: 'Vert : son dans le nez, 2 temps (ghunna, ikhfâʾ, iqlâb, idghâm avec ghunna)', q: 'Bleu clair : rebond (qalqala)', tf: 'Bleu foncé : râʾ épais (tafkhîm)', mu: 'Gris : lettre écrite mais non prononcée' };
+const GROUPS = { m6: 'Rouge foncé : prolongation obligatoire de 6 temps', m4: 'Rouge vif : prolongation de 4 ou 5 temps', m2: 'Orange : prolongation de 2, 4 ou 6 temps, au choix', m1: 'Jaune doré : prolongation normale de 2 temps', gh: 'Vert : son dans le nez, 2 temps (ghunna, ikhfâʾ, iqlâb, idghâm avec ghunna)', q: 'Bleu clair : rebond (qalqala)', mu: 'Gris : lettre écrite mais non prononcée' };
 // Règles nommées sous les mots, même sans couleur propre
 const NAMED = /^(ghunnah|ikhfa|iqlab|idghaam|izhar|qalq|madd_(246|leen|m|6))/;
 // Libellés courts de la légende toujours visible
-const SHORT = { m6: '6 temps', m4: '4 ou 5 temps', m2: '2, 4 ou 6 temps', m1: '2 temps', gh: 'Son dans le nez', q: 'Rebond', tf: 'Râʾ épais', mu: 'Non prononcé' };
+const SHORT = { m6: '6 temps', m4: '4 ou 5 temps', m2: '2, 4 ou 6 temps', m1: '2 temps', gh: 'Son dans le nez', q: 'Rebond', mu: 'Non prononcé' };
 
 const PERSON = { '1S': ['1re pers. du singulier', 'je', 'moi, mon'], '1P': ['1re pers. du pluriel', 'nous', 'nous, notre'], '2MS': ['2e pers. masc. du singulier', 'tu', 'toi, ton'], '2FS': ['2e pers. fém. du singulier', 'tu', 'toi, ton'], '2D': ['2e pers. du duel', 'vous deux', 'vous deux, votre'], '2MD': ['2e pers. du duel', 'vous deux', 'vous deux, votre'], '2FD': ['2e pers. du duel', 'vous deux', 'vous deux, votre'], '2MP': ['2e pers. masc. du pluriel', 'vous', 'vous, votre'], '2FP': ['2e pers. fém. du pluriel', 'vous', 'vous, votre'], '3MS': ['3e pers. masc. du singulier', 'il', 'lui, le, son'], '3FS': ['3e pers. fém. du singulier', 'elle', 'elle, la, son'], '3D': ['3e pers. du duel', 'eux deux', 'eux deux, leur'], '3MD': ['3e pers. masc. du duel', 'eux deux', 'eux deux, leur'], '3FD': ['3e pers. fém. du duel', 'elles deux', 'elles deux, leur'], '3MP': ['3e pers. masc. du pluriel', 'ils', 'eux, les, leur'], '3FP': ['3e pers. fém. du pluriel', 'elles', 'elles, les, leur'] };
 const GENDER = { M: 'masculin', F: 'féminin', MS: 'masculin singulier', FS: 'féminin singulier', MD: 'masculin duel', FD: 'féminin duel', MP: 'masculin pluriel', FP: 'féminin pluriel' };
@@ -119,33 +101,21 @@ function parseTag(s) {
   return o;
 }
 const plain = s => s.replace(/[^\u0621-\u064A\u0671]/g, '').replace('ٱ', 'ا');
-// Pronom suffixe d'un verbe : sujet ou complément ?
-function isSubject(verb, form, already) {
-  if (already) return false;
-  const p = plain(form);
-  if (/^ت/.test(p) || ['وا', 'و', 'ون', 'ا', 'ان', 'ين', 'ن'].includes(p)) return true;
-  if (p === 'نا') return verb.f.has('PERF') && verb.person === '1P';
-  return (p === 'ي' || p === 'ى') && verb.person === '2FS';
-}
 // Segments d'un mot décrits en français
 function describe(mo, tags) {
-  const out = []; let verb = null, subj = false;
+  const out = []; 
   for (let i = 0; i < mo.length; i += 2) {
     const ar = mo[i], t = parseTag(tags[mo[i + 1]]), d = []; let name, kind = 'part';
     if (t.cat === 'V') {
-      verb = t; subj = false; kind = 'verb';
+      kind = 'verb';
       name = t.f.has('PERF') ? 'Verbe à l’accompli (passé)' : t.f.has('IMPF') ? 'Verbe à l’inaccompli (présent, futur)' : 'Verbe à l’impératif';
       if (t.f.has('PASS')) d.push('voix passive');
+      if (t.VF) d.push(`forme ${FORMS[t.VF][0]}`);
       if (t.person) d.push(`${PERSON[t.person][0]} (« ${PERSON[t.person][1]} »)`);
       if (t.f.has('IMPF')) d.push({ IND: 'mode indicatif (marfûʿ)', SUBJ: 'mode subjonctif (manṣûb)', JUS: 'mode apocopé (majzûm)' }[t.MOOD] || '');
     } else if (t.pron) {
       kind = 'pron';
-      if (t.suf) {
-        const s = verb && isSubject(verb, ar, subj);
-        name = s ? 'Pronom sujet du verbe' : verb ? 'Pronom complément du verbe' : 'Pronom rattaché';
-        if (s) subj = true;
-        const p = PERSON[t.person]; if (p) d.push(`${p[0]} (« ${s ? p[1] : p[2]} »)`);
-      } else { name = 'Pronom personnel'; if (PERSON[t.person]) d.push(`${PERSON[t.person][0]} (« ${PERSON[t.person][1]} »)`); }
+      name = t.suf ? 'Pronom rattaché' : 'Pronom personnel'; if (PERSON[t.person]) d.push(PERSON[t.person][0]);
     } else if (t.cat === 'N') {
       kind = 'noun';
       name = t.f.has('PN') ? 'Nom propre' : t.f.has('DEM') ? 'Démonstratif' : t.f.has('REL') ? 'Pronom relatif' : t.f.has('ACT_PCPL') ? 'Participe actif' : t.f.has('PASS_PCPL') ? 'Participe passif' : t.f.has('VN') ? 'Nom d’action (maṣdar)' : t.f.has('NV') ? 'Nom verbal' : t.f.has('COND') ? 'Nom de condition' : t.f.has('INTG') ? 'Nom interrogatif' : t.f.has('T') ? 'Adverbe de temps' : t.f.has('LOC') ? 'Adverbe de lieu' : t.f.has('ADJ') ? 'Adjectif' : 'Nom';
@@ -155,7 +125,7 @@ function describe(mo, tags) {
       if (t.case) d.push({ NOM: 'cas sujet (marfûʿ)', ACC: 'cas direct (manṣûb)', GEN: 'cas indirect (majrûr)' }[t.case]);
     } else {
       const k = [...t.f].find(x => PART[x]) || ''; const p = PART[k] || ['Particule', ''];
-      name = p[0]; if (p[1]) d.push(p[1]); t.part = k;
+      name = p[0]; t.part = k;
     }
     out.push({ ar, t, name, kind, d: d.filter(Boolean) });
   }

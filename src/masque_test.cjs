@@ -5,7 +5,7 @@ const { chromium } = require('/opt/node22/lib/node_modules/playwright');
   p.on('pageerror', e => err.push(e.message));
   await p.goto('file:///home/user/app/dist/lecture-du-coran.html'); await p.waitForSelector('.vv');
   const r = await p.evaluate(() => {
-    const INTERDIT = /Rôle dans le mot|Ce que vous entendez|Fin du mot|Si vous commencez par ce mot|Dans ce mot|Si vous vous arrêtez|Racine|Forme du dictionnaire|cas (sujet|direct|indirect) \(|\bIci : |Écrit : «|Se lit ici|ne s’entend pas ici|voix de synthèse|Présente (\d|une)/;
+    const INTERDIT = /Rôle dans le mot|Ce que vous entendez|Fin du mot|Si vous commencez par ce mot|Dans ce mot|Si vous vous arrêtez|Pronom (sujet|complément)|Prolongation supprimée|Râʾ (épais|fin)|Iẓhâr|\bIci : |Écrit : «|Se lit ici|ne s’entend pas ici|voix de synthèse|Présente (\d|une)/;
     const ko = {}, $ = i => document.getElementById(i), sel = $('sourate'); let n = 0;
     const voir = (t, r) => { n++; const m = INTERDIT.exec(t.replace(/En savoir plus sur ce signe[^]*/, '')); // la fiche générale du signe ne dépend pas du mot
       if (m) (ko[m[0]] ||= []).push(r); };

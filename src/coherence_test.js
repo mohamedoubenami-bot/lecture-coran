@@ -1,6 +1,6 @@
 // Cohérence du cours avec le texte affiché : signes présentés réellement présents, renvois valides, mots cités présents dans leur verset, repères visuels vrais partout.
 const fs = require('fs'), vm = require('vm'), R = '/home/user/app/', f = p => fs.readFileSync(R + p, 'utf8'), c = vm.createContext({});
-const g = JSON.parse(f('src/cours.gen.json')); vm.runInContext(f('src/lang.js') + f('src/cours.js').replace('%%NB%%', g.NB) + ';this.o={LECONS,SUBTIL,SIGNES,STOPS}', c);
+vm.runInContext(f('src/lang.js') + f('src/cours.js') + ';this.o={LECONS,SUBTIL,SIGNES,STOPS}', c);
 const { LECONS, SUBTIL, SIGNES, STOPS } = c.o, S = JSON.parse(f('build/source.json')).versets, Q = JSON.parse(f('build/quran.json')).s, tout = S.flat().join(' '); let ko = 0; const ok = (t, v) => { if (!v) { ko++; console.log('NON', t); } };
 SIGNES.forEach(([s, n, , l]) => { ok('signe absent du texte : ' + n, tout.includes(s === '\u06DF' ? '\u0652' : s)); ok('renvoi ' + n, !l || LECONS[l - 1]); });
 for (const s in STOPS) if (s !== 'ۙ') ok('arrêt absent ' + s, tout.includes(s)); ok('ۙ est annoncé absent', !tout.includes('ۙ'));

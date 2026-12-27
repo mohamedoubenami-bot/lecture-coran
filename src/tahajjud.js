@@ -138,7 +138,7 @@ const derniere = () => N.k === nuit.prog.length - 1, apres = () => derniere() ? 
 const titreP = () => { const p = nuit.prog[N.k]; return `${nomP(p)}, ${plage(p)}`; };
 // Combien il reste avant de s'incliner : versets et temps, Al-Fatiha comprise
 function reste(mr, vr, tot) { const t = $('nrt'); if (!t) return; const min = mr / nuit.wpm; $('nrb').style.width = 100 * (1 - mr / tot) + '%'; t.textContent = vr ? `Encore ${vr} verset${vr > 1 ? 's' : ''}, ${min < 1 ? 'moins d’une minute' : `environ ${Math.round(min)} min`}` : 'Dernier verset lu'; }
-const resteD = () => { if (!$('nrt') || !N.om) return; const k = N.k, y = $('nz').scrollTop + N.y0, B = N.om[k], V = N.ov[k]; if (arrive()) { $('nrb').style.width = '100%'; $('nrt').textContent = 'Fin du passage'; } else reste(B.length - rangDe(B, y), V.length - rangDe(V, y), B.length); };
+const resteD = () => { if (!$('nrt') || !N.om) return; const k = N.k, y = haut() + N.y0, B = N.om[k], V = N.ov[k]; if (arrive()) { $('nrb').style.width = '100%'; $('nrt').textContent = 'Fin du passage'; } else reste(B.length - rangDe(B, y), V.length - rangDe(V, y), B.length); };
 // 1. page du mushaf
 function vPage() {
   const [p, G] = N.pp[N.i], dans = (s, a) => G.some(b => s === b[0] && a >= b[1] && a <= b[2]), debut = s => G.some(b => b[0] === s && b[1] === 1), LG = lignes(p), t0 = LG.filter(Array.isArray).flat().find(([s, a]) => dans(s, a))[0], der = G.at(-1);
@@ -161,37 +161,47 @@ function vDefile(bout) {
   N.mk = nuit.prog.map((_, k) => blocs(k).reduce((n, b) => n + mots(...b), 0)); N.om = null;
   cadre(titreP(), `<div class="nz df" id="nz" tabindex="-1"><div class="dfi" lang="ar" dir="rtl">${nuit.prog.map((_, k) => `<section>${blocs(k).map((b, i) => `${i || b[1] === 1 ? `<p class="cn"><span>سُورَةُ ${esc(S[b[0] - 1][0])}</span></p>` : ''}${b[1] === 1 && b[0] !== 1 && b[0] !== 9 ? `<p>${BASV(b[0])}</p>` : ''}<p>${Array.from({ length: b[2] - b[1] + 1 }, (_, j) => motsV(b[0], b[1] + j)).join(' ')}</p>`).join('')}</section><div class="trt" role="separator"></div>`).join('')}</div></div><div class="v1" aria-hidden="true"></div><div class="v2" aria-hidden="true"></div>`, '');
   barreD(); caleDefile(bout ? { s: N.k } : { d: N.k });
-  $('nz').onscroll = () => { if (!N.go) N.pos = null; suivreD(); clearTimeout(N.sc); N.sc = setTimeout(() => { if (N.on && !N.go && !N.fini && N.ecran === 'defile') pose(); }, 3000); if (performance.now() - (N.tr0 || 0) > 300) { N.tr0 = performance.now(); resteD(); } };
+  $('nz').onscroll = () => { suivreD(); clearTimeout(N.sc); N.sc = setTimeout(() => { if (N.on && !N.go && !N.fini && N.ecran === 'defile') pose(); }, 3000); if (performance.now() - (N.tr0 || 0) > 300) { N.tr0 = performance.now(); resteD(); } };
   N.att = 4000; if (nuit.auto && !bout) demarre(); else arret();
 }
-const arrive = () => !!N.stop && $('nz').scrollTop >= N.stop[N.k] - 3;
+const arrive = () => !!N.stop && haut() >= N.stop[N.k] - 3;
 // Le passage en cours est celui dont le trait n'est pas encore dépassé
 function suivreD() {
-  const y = $('nz').scrollTop; let k = N.stop.findIndex(x => y <= x + 3); if (k < 0) k = N.stop.length - 1;
+  const y = haut(); let k = N.stop.findIndex(x => y <= x + 3); if (k < 0) k = N.stop.length - 1;
   if (k !== N.k) { N.k = k; nuit.pos = k; nSave(); X.querySelector('.nh span').textContent = nomK(k); $('nd').innerHTML = titreP(); resteD(); } etatD();
 }
 function etatD() { const a = arrive(), j = $('njeu'), t = $('nterm'); X.classList.toggle('fp', a && !N.go); if (j) j.textContent = N.go ? 'Pause' : a && derniere() ? 'Terminer' : 'Lecture'; if (t) t.hidden = !(a && derniere()); }
-function pose() { const k = $('nz').scrollTop >= N.stop[N.k] - 3 ? N.k : N.k - 1; if (k >= 0) marque(k); }
-function va(k) { const z = $('nz'); z.firstChild.style.transform = ''; N.pos = null; z.scrollTo({ top: N.dep[k], behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); N.att = 4000; if (nuit.auto) demarre(); }
+function pose() { const k = haut() >= N.stop[N.k] - 3 ? N.k : N.k - 1; if (k >= 0) marque(k); }
+function va(k) { const z = $('nz'); figer(); z.scrollTo({ top: N.dep[k], behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); N.att = 4000; if (nuit.auto) demarre(); }
 const barreD = () => { X.querySelector('.nb').innerHTML = `${nuit.auto ? `<button data-q="jeu" id="njeu" class="f">${N.go ? 'Pause' : 'Lecture'}</button><div class="nv"><button data-q="lent" aria-label="Ralentir">−</button><span id="nw">${nuit.wpm} mots/min</span><button data-q="vite" aria-label="Accélérer">+</button></div>` : '<button data-q="fin" id="nterm" class="f" hidden>Terminer</button>'}<button data-q="doigt">${nuit.auto ? 'Avec le doigt' : 'Défilement automatique'}</button><div class="nv"><button data-q="pt" aria-label="Réduire le texte">A−</button><button data-q="gr" aria-label="Agrandir le texte">A+</button></div><button data-q="relire">Relire ce passage</button>`; };
-const ouD = () => arrive() ? { s: N.k } : { i: rangDe(N.om.flat(), $('nz').scrollTop + N.y0) }, sens = fs => Math.max(13, fs * .3);
+const ouD = () => arrive() ? { s: N.k } : { i: rangDe(N.om.flat(), haut() + N.y0) }, sens = fs => Math.max(13, fs * .3);
 function caleDefile(r = ouD()) {
+  figer();
   const z = $('nz'), t = z.firstChild, fs = Math.min(nuit.fd * 1.15, z.clientWidth * .11), tr = nuit.tr, lh = tr ? fs * 1.75 + sens(fs) * 4 : fs * 2.05, h = z.clientHeight, top = Math.min(h * .2, lh * 1.6);
   X.style.setProperty('--sm', sens(fs) + 'px'); t.style.fontSize = fs + 'px'; t.style.lineHeight = (tr ? fs * 1.75 : lh) + 'px'; t.style.paddingTop = top + 'px'; t.style.paddingBottom = Math.max(20, h - top - 2 * lh) + 'px'; N.lh = lh;
-  X.style.setProperty('--hd', z.offsetTop + 'px'); X.style.setProperty('--b1', top - lh * .15 + 'px'); X.style.setProperty('--b2', top + 2 * lh + 'px'); X.style.setProperty('--zh', h + 'px'); X.style.setProperty('--gl', lh * .35 + 'px'); t.style.transform = ''; N.pos = null; N.y0 = top + lh * 1.1;
+  X.style.setProperty('--hd', z.offsetTop + 'px'); X.style.setProperty('--b1', top - lh * .15 + 'px'); X.style.setProperty('--b2', top + 2 * lh + 'px'); X.style.setProperty('--zh', h + 'px'); X.style.setProperty('--gl', lh * .35 + 'px'); N.y0 = top + lh * 1.1;
   const oy = z.getBoundingClientRect().top - z.scrollTop, bas = x => x.getBoundingClientRect().bottom - oy, sec = [...t.querySelectorAll('section')]; N.om = sec.map(x => [...x.querySelectorAll('.mo')].map(bas)); N.ov = sec.map(x => [...x.querySelectorAll('.fv')].map(bas));
   N.dep = sec.map(x => Math.floor(Math.max(0, x.getBoundingClientRect().top - oy - top))); N.stop = sec.map((x, k) => Math.max(N.dep[k], Math.floor(bas(x.nextSibling) + 8 - top - 2 * lh)));
   const M = N.om.flat(); z.scrollTop = r.s >= 0 ? N.stop[r.s] : r.d >= 0 ? N.dep[r.d] : r.i ? M[Math.min(r.i, M.length - 1)] - N.y0 - 1 : 0; suivreD(); resteD();
 }
-function demarre() { if (N.fini) return; N.go = true; N.t = 0; N.pos = null; etatD(); cancelAnimationFrame(N.raf); N.raf = requestAnimationFrame(pas); }
-function arret() { N.go = false; cancelAnimationFrame(N.raf); if (N.on && !N.fini && N.ecran === 'defile' && $('nz') && N.om) etatD(); }
+function demarre() { if (N.fini) return; N.go = true; N.t = 0; etatD(); cancelAnimationFrame(N.raf); N.raf = requestAnimationFrame(pas); }
+function arret() { N.go = false; figer(); cancelAnimationFrame(N.raf); if (N.on && !N.fini && N.ecran === 'defile' && $('nz') && N.om) etatD(); }
+// Le mouvement est confié au navigateur (une seule animation continue jusqu'au trait) : déplacer le texte image par image l'arrondissait au pixel, d'où des à-coups
+const glisse = () => N.an ? N.an.d * Math.min(1, (N.an.a.currentTime || 0) / N.an.ms) : 0, haut = () => $('nz').scrollTop + glisse();
+function figer() { if (!N.an) return; const z = $('nz'), y = z ? haut() : 0; N.an.a.cancel(); N.an = null; if (z) z.scrollTop = y; }
+function lance(k) {
+  const z = $('nz'), max = N.stop[k], d = max - z.scrollTop, ms = d * (N.mk[k] / nuit.wpm * 60000) / (max - N.dep[k] + 2 * N.lh); if (d < 1) return;
+  N.an = { d, ms, w: nuit.wpm, a: z.firstChild.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-d}px)` }], { duration: ms, easing: 'linear', fill: 'forwards' }) };
+}
 function pas(t) {
-  if (!N.go) return; const z = $('nz'), dt = N.t ? Math.min(120, t - N.t) : 0, k = N.k, max = N.stop[k]; N.t = t;
-  if (N.pos === null || Math.abs(Math.floor(N.pos) - z.scrollTop) > 3) N.pos = z.scrollTop;
-  if (N.doigt || N.att > 0) { if (!N.doigt) N.att -= dt; N.pos = z.scrollTop; } else { N.pos = Math.min(max, N.pos + dt * (max - N.dep[k] + 2 * N.lh) / (N.mk[k] / nuit.wpm * 60000)); z.scrollTop = Math.floor(N.pos); z.firstChild.style.transform = `translateY(${-(N.pos % 1)}px)`; }
-  if (N.pos >= max - 1 && !N.doigt && !(N.att > 0)) { z.scrollTop = max; z.firstChild.style.transform = ''; marque(k); arret(); resteD(); return; }
+  if (!N.go) return; const z = $('nz'), dt = N.t ? Math.min(120, t - N.t) : 0; N.t = t;
+  if (N.doigt || N.att > 0) { if (!N.doigt) N.att -= dt; }
+  else if (haut() >= N.stop[N.k] - 1) { const k = N.k; figer(); z.scrollTop = N.stop[k]; marque(k); arret(); resteD(); return; }
+  else if (!N.an) lance(N.k);
+  else if (t - (N.tr0 || 0) > 300) { N.tr0 = t; resteD(); }
   N.raf = requestAnimationFrame(pas);
 }
+document.addEventListener('visibilitychange', () => { if (document.hidden) figer(); });
 // 3. un verset à la fois
 function parts(s, a) { // découpe un verset long en morceaux qui tiennent à l'écran, si possible après un signe d'arrêt
   const w = affiche(brut(a ? s : 1, a)).t, z = $('nz'), m = z.firstChild, H = z.clientHeight - 40, out = [], html = (i, j) => a ? motsV(s, a, i, j) : motsV(1, 0, i, j, false), tient = (i, j) => { m.innerHTML = html(i, j); return m.offsetHeight <= H; };
@@ -208,7 +218,7 @@ const resteV = () => { if (!nuit.barre) return; const W = N.vs.map(([s, a]) => a
 function avancer(d) {
   if (N.fini) return d > 0 ? null : rakaa(N.k, true); const z = $('nz');
   if (N.ecran === 'defile' && !nuit.auto) return d > 0 && arrive() && derniere() ? finNuit() : z.scrollBy({ top: d * 2 * N.lh });
-  if (N.ecran === 'defile') return d > 0 ? bascule() : (z.scrollBy({ top: -2 * N.lh }), N.pos = null);
+  if (N.ecran === 'defile') return d > 0 ? bascule() : (figer(), z.scrollBy({ top: -2 * N.lh }));
   if (N.ecran === 'page') { const lp = parseFloat(z.firstChild.style.lineHeight), pas1 = Math.max(1, Math.floor(z.clientHeight / lp)) * lp; if (d > 0 && z.scrollTop + z.clientHeight < z.scrollHeight - 8) return z.scrollBy({ top: pas1 }); if (d < 0 && z.scrollTop > 8) return z.scrollBy({ top: -pas1 }); if (d > 0 && N.bout) return suivante(); if (d < 0 && !N.i) return N.k ? rakaa(N.k - 1, true) : null; N.i += d; vPage(); if (d < 0) $('nz').scrollTop = 1e6; return; }
   if (d > 0) { if (N.c < N.n - 1) N.c++; else if (N.bout) return suivante(); else { N.i++; N.c = 0; } } else { if (N.c) N.c--; else if (N.i) { N.i--; N.c = -1; } else return N.k ? rakaa(N.k - 1, true) : null; } vGrand();
 }
@@ -221,11 +231,11 @@ function marque(k) { // passages lus jusqu'à k compris
 function finNuit() { marque(N.k); arret(); clearTimeout(N.sc); N.fini = true; X.classList.remove('fp'); X.innerHTML = `<div class="nh"><span>${nuit.prog.length} rakʿât</span><span></span><button data-q="quit">Quitter</button></div><div class="nz ni"><h2>${N.khatma ? 'Vous avez terminé le Coran' : 'Nuit terminée'}</h2><p>La prochaine nuit commence à ${nomS(vers(nuit.ici)[0])}, verset ${vers(nuit.ici)[1]}.</p></div><div class="nb gd"><button class="f" data-q="demain">Voir la prochaine nuit</button><button data-q="rev">Revenir au texte</button></div>`; }
 const suivante = () => { if (performance.now() - N.quand < 800) return; marque(N.k); derniere() ? finNuit() : rakaa(N.k + 1); }; // 800 ms : un double toucher ne saute pas le trait
 const taille = d => { const k = N.ecran === 'defile' ? 'fd' : 'fg'; nuit[k] = Math.min(140, Math.max(26, nuit[k] + d)); nSave(); if (N.ecran === 'defile') caleDefile(); else { N.c = 0; vGrand(); } };
-const vitesse = d => { nuit.wpm = Math.min(150, Math.max(20, nuit.wpm + d)); nSave(); $('nw').textContent = nuit.wpm + ' mots/min'; resteD(); };
+const vitesse = d => { nuit.wpm = Math.min(150, Math.max(20, nuit.wpm + d)); nSave(); if (N.an) N.an.a.updatePlaybackRate(nuit.wpm / N.an.w); $('nw').textContent = nuit.wpm + ' mots/min'; resteD(); };
 // Le doigt a toujours la main : le défilement attend, puis repart de l'endroit où l'on a laissé le texte
 const relache = () => { if (N.doigt) { N.doigt = false; N.att = Math.max(N.att, 1500); } };
-X.addEventListener('touchstart', e => { if (e.target.closest('.df')) { N.doigt = true; $('nz').firstChild.style.transform = ''; } }, { passive: true }); X.addEventListener('touchend', relache); X.addEventListener('touchcancel', relache);
-X.addEventListener('wheel', e => { if (e.target.closest('.df')) N.att = Math.max(N.att || 0, 800); }, { passive: true });
+X.addEventListener('touchstart', e => { if (e.target.closest('.df')) { N.doigt = true; figer(); } }, { passive: true }); X.addEventListener('touchend', relache); X.addEventListener('touchcancel', relache);
+X.addEventListener('wheel', e => { if (e.target.closest('.df')) { figer(); N.att = Math.max(N.att || 0, 800); } }, { passive: true });
 let gx = null, gliss = false;
 X.addEventListener('pointerdown', e => { gx = [e.clientX, e.clientY]; gliss = false; });
 X.addEventListener('touchend', e => { if (!gx || N.ecran === 'defile' || !e.target.closest('.nz')) return; const t = e.changedTouches[0], dx = t.clientX - gx[0], dy = t.clientY - gx[1]; if (Math.abs(dx) > 50 && Math.abs(dx) > 1.6 * Math.abs(dy)) { gliss = true; avancer(dx > 0 ? 1 : -1); } }, { passive: true }); // comme un livre arabe : on pousse la page vers la droite

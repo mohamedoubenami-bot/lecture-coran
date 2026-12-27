@@ -380,7 +380,7 @@ $('b-prog').onclick = () => {
   $('progc').onclick = e => { const k = e.target.dataset.k; if (k) { $('prog').close(); show(...k.split(':').map(Number)); } }; $('prog').showModal(); };
 $('lgd').innerHTML = Object.entries(SHORT).map(([g, n]) => `<button data-g="${g}" style="--c:var(--${g});--b:var(--${g}b)">${n}</button>`).join(''); $('lgd').onclick = e => { if (e.target.dataset.g) { $('b-leg').onclick(); document.getElementById('r-' + e.target.dataset.g).scrollIntoView(); } };
 // --- Affichage du cours et des subtilités ---
-const arTxt = t => esc(t).replace(/[\u0621-\u065F\u0670-\u06ED\u08F0-\u08F2]+(?: [\u0621-\u065F\u0670-\u06ED]+)*|ـ[\u064B-\u0670\u06D6-\u06ED]+/g, m => `<bdi lang="ar">${m}</bdi>`);
+const arTxt = t => esc(t).replace(/[\u0621-\u065F\u0670-\u06ED\u08F0-\u08F2]+(?: [\u0621-\u065F\u0670-\u06ED]+)*|ـ[\u064B-\u0670\u06D6-\u06ED]+/g, m => `<bdi lang="ar"${m[0] === 'ـ' ? ' class="q sgn"' : ''}>${m[0] === 'ـ' && m.length === 2 ? tileMark(m[1]) : m}</bdi>`);
 function sansArret(w) { return w.replace(/[ۖ-ۛ۞۩ۭۢ]/g, '').normalize('NFC'); } // pour comparer seulement, jamais affiché
 function exemple(e) { // mots du verset, avec leurs couleurs de tajwid
   const [r, t, l, n] = e.split('|'), [s, a] = r.split(':').map(Number), W = verse(s, a).words.map(sansArret), q = t.split(' ').map(sansArret), k = W.findIndex((_, i) => q.every((x, j) => W[i + j] === x));

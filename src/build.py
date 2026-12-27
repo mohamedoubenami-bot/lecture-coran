@@ -4,7 +4,7 @@ font=base64.b64encode(open('/home/user/app/build/amiri-quran.woff2','rb').read()
 # Police du Complexe Roi Fahd : fichier d'origine, non modifié (sa licence l'interdit)
 hafs=base64.b64encode(open(R+'build/UthmanicHafs1Ver18.woff2','rb').read()).decode()
 nb=lambda t:t.replace('« ','«\u00a0').replace(' »','\u00a0»')
-js=nb('\n'.join(r('src/'+f) for f in('core.js','lang.js','guide.js','explain.js','fin.js','aff.js','cours.js','app.js')))
+js=nb('\n'.join(r('src/'+f) for f in('core.js','lang.js','guide.js','explain.js','fin.js','wasl.js','aff.js','cours.js','app.js')))
 js=js.replace('//%%NUIT%%',nb(r('src/tahajjud.js')));
 # Débuts des 604 pages et des 240 quarts de ḥizb, en numéro de verset depuis le début du Coran (0 = 1:1)
 _b=[0]

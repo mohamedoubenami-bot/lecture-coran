@@ -1,0 +1,25 @@
+// Profils du Tahajjud : le suivi d'avant est gardé, chaque personne a le sien, rien ne se mélange.
+const { chromium, etat } = require('/home/user/app/src/reseau.cjs'); etat.mots = true; const F = '/tmp/profils_test.html', R = 'function pageNuit() {', h = require('fs').readFileSync(process.argv[2] || '/home/user/app/dist/lecture-du-coran.html', 'utf8'), U = 'file://' + F; if (h.split(R).length !== 2) throw Error('repère'); require('fs').writeFileSync(F, h.replace(R, () => 'Object.assign(window, { nuit, lireNuit, marque, quitter }); ' + R));
+let mal = 0; const dit = (ok, t) => { if (!ok) mal++; console.log(ok === true ? 'ok ' : 'NON', t); };
+(async () => { const b = await chromium.launch(); await Promise.all([['ordinateur', 1440, 900], ['tablette', 820, 1180, { hasTouch: true }], ['telephone', 390, 844, { hasTouch: true, isMobile: true }]].map(async ([n, width, height, o = {}]) => {
+  const c = await b.newContext({ viewport: { width, height }, ...o }), p = await c.newPage(); p.on('pageerror', e => dit(false, n + ' ' + e.message.slice(0, 200)));
+  const ouvre = async q => { await q.goto(U); await q.waitForSelector('#v7'); await q.click('[data-onglet=nuit]'); await q.waitForSelector('.pf'); }, lu = k => p.evaluate(k => localStorage.getItem('coran.' + k), k), ici = q => q.locator('.ici b').innerText(), actif = q => q.locator('[data-n=qui][aria-pressed=true] b').innerText();
+  // suivi enregistré par une version sans profils
+  await p.goto(U); await p.evaluate(() => localStorage.setItem('coran.nuit', JSON.stringify({ v: 2, sansF: 1, ici: 1000, wpm: 70, np: 3, qu: 'h', qn: 1, th: 'nuit' }))); await ouvre(p);
+  const avant = await ici(p), prog1 = await p.locator('.np').innerText(); dit(!/Baqarah, verset 1$/.test(avant) && await actif(p) === 'Moi', `${n} : suivi d'avant gardé (${avant})`); dit((await p.locator('.nt span').innerText()).includes('70 mots'), n + ' : réglages d’avant gardés');
+  await p.screenshot({ path: `/tmp/P_${n}_1.png` });
+  const ajoute = async nom => { await p.click('.plus'); await p.fill('#pf-n', nom); await p.keyboard.press('Enter'); await p.waitForTimeout(100); };
+  await p.click('.plus'); await p.fill('#pf-n', '   '); await p.keyboard.press('Enter'); dit(await p.locator('[data-n=qui]').count() === 1, n + ' : prénom vide refusé'); await p.click('.pz [data-i=""]');
+  await ajoute('Yasmine'); dit(await actif(p) === 'Yasmine' && /Al-Baqarah, verset 1$/.test(await ici(p)), n + ' : nouvelle personne, départ au début'); await p.selectOption('#nd-s', '36'); await p.waitForTimeout(100); const y = await ici(p); dit(/verset 1$/.test(y) && !/Baqarah/.test(y), `${n} : point de départ de Yasmine (${y})`);
+  await p.locator('[data-n=qui]').first().click(); dit(await ici(p) === avant && await p.locator('.np').innerText() === prog1, n + ' : le premier suivi n’a pas bougé');
+  dit((await p.locator('[data-n=qui]').nth(1).innerText()).includes(y), n + ' : avancement de Yasmine visible');
+  // une rakʿa lue par Yasmine n'avance que son suivi
+  await p.locator('[data-n=qui]').nth(1).click(); const m0 = await lu('nuit'), y0 = await p.evaluate(() => nuit.ici); await p.evaluate(() => { lireNuit(0); }); await p.waitForTimeout(500); await p.evaluate(() => { marque(0); quitter(); }); await p.waitForTimeout(400); const y1 = await p.evaluate(() => nuit.ici); dit(y1 > y0 && await lu('nuit') === m0, `${n} : la lecture n’avance que la personne choisie (${y0} → ${y1})`);
+  await p.reload(); await p.waitForSelector('#v7'); await p.click('[data-onglet=nuit]'); dit(await actif(p) === 'Yasmine' && await p.evaluate(() => nuit.ici) === y1, n + ' : gardé après rechargement');
+  // deux fenêtres, deux personnes
+  const q = await c.newPage(); await ouvre(q); await q.locator('[data-n=qui]').first().click(); await p.selectOption('#nq-qn', '2').catch(() => p.fill('#nq-qn', '2')); await p.locator('#nq-qn').blur(); await q.waitForTimeout(100); dit(await ici(q) === avant && JSON.parse(await lu('nuit')).ici === 1000, n + ' : deux fenêtres ne se mélangent pas'); await q.close();
+  await ajoute('<b>x"&</b>'); dit(await actif(p) === '<b>x"&</b>', n + ' : prénom affiché tel quel'); await p.click('.lk'); await p.fill('#pf-n', 'Ilyes'); await p.keyboard.press('Enter'); dit(await actif(p) === 'Ilyes', n + ' : prénom modifié');
+  await p.screenshot({ path: `/tmp/P_${n}_2.png` }); dit(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), n + ' : pas de débordement');
+  await p.click('.lk'); await p.click('[data-i=sup]'); await p.screenshot({ path: `/tmp/P_${n}_3.png` }); await p.click('.pz [data-i=""]'); dit(await p.locator('[data-n=qui]').count() === 3, n + ' : « Garder » ne supprime rien');
+  await p.click('.lk'); await p.click('[data-i=sup]'); await p.click('[data-n=pf-sup]'); const cles = await p.evaluate(() => Object.keys(localStorage).filter(k => /^coran\.nuit/.test(k)).length); dit(await p.locator('[data-n=qui]').count() === 2 && cles === 2 && await ici(p) === avant, `${n} : suppression limitée à ce profil (${cles})`);
+  await c.close(); })); await b.close(); process.exit(mal ? 1 : 0); })().catch(e => { console.log(String(e).slice(0, 600)); process.exit(1); });

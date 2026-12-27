@@ -1,8 +1,11 @@
 // --- Tahajjud : programme de la nuit et lecture plein écran, sans gestes inutiles pendant la prière ---
-const nuit = Object.assign({ mode: 'defile', wpm: 50, fat: false, sansF: 0, barre: true, fd: 50, fg: 72, th: 'nuit', ct: '#1a1a1a', cf: '#e8f0e4', auto: true, tr: true, inv: false, v: 0, ici: 7, tours: 0, np: 4, qu: 'h', qn: 1, rep: 's', sw: true, leg: false, libre: {}, fins: [[87, 1, 19, 2], [109, 1, 6, 2], [112, 1, 4, 1]], fait: 0, quand: 0, pos: 0, prog: [] }, store.get('nuit', {}));
+// Profils : chaque personne a son propre suivi, rangé à part. Le premier garde l'emplacement d'origine (« nuit »), donc le suivi d'avant les profils.
+const profils = store.get('profils', null) || { actif: '', liste: [{ id: '', nom: 'Moi' }] }; if (!profils.liste.some(x => x.id === profils.actif)) profils.actif = profils.liste[0].id;
+const cleP = id => 'nuit' + (id && '.' + id), profil = () => profils.liste.find(x => x.id === profils.actif);
+const neufN = () => ({ mode: 'defile', wpm: 50, fat: false, sansF: 0, barre: true, fd: 50, fg: 72, th: 'nuit', ct: '#1a1a1a', cf: '#e8f0e4', auto: true, tr: true, inv: false, v: 0, ici: 7, tours: 0, np: 4, qu: 'h', qn: 1, rep: 's', sw: true, leg: false, libre: {}, fins: [[87, 1, 19, 2], [109, 1, 6, 2], [112, 1, 4, 1]], fait: 0, quand: 0, pos: 0, prog: [] }), nuit = Object.assign(neufN(), store.get(cleP(profils.actif), {}));
 // Un passage : [sourate, du verset, au verset, sorte, suite]. Sorte : 0 = lecture suivie du Coran, 1 = witr, 2 = shafʿ, 3 = choisi à la main. Suite : autres sourates du même passage.
 const DEB = { p: [%%PAGES%%], r: [%%QUARTS%%] }, FIN = 6236; // numéros de verset depuis le début du Coran (0 = 1:1)
-const nSave = () => store.set('nuit', N.sauve ? { ...nuit, ...N.sauve } : nuit), nv = s => S[s - 1][4].length, mots = (s, a, b) => { let n = 0; for (let i = a; i <= b; i++) n += S[s - 1][4][i - 1][0]; return n; };
+const nSave = () => store.set(cleP(profils.actif), N.sauve ? { ...nuit, ...N.sauve } : nuit), nv = s => S[s - 1][4].length, mots = (s, a, b) => { let n = 0; for (let i = a; i <= b; i++) n += S[s - 1][4][i - 1][0]; return n; };
 const MODES = { page: ['Page du mushaf', '15 lignes, coupées comme dans le mushaf de Médine. Vous tournez la page.'], defile: ['Défilement', 'Grand texte qui avance seul à votre vitesse, ou que vous faites glisser.'], grand: ['Un verset à la fois', 'Texte très grand, lisible de loin. Un toucher par verset.'] };
 const THEMES = { blanc: ['Clair', '#111111', '#ffffff'], mushaf: ['Mushaf', '#1b130a', '#fbf4e0'], nuit: ['Sombre', '#e6eeec', '#071519'], doux: ['Sombre doux', '#a3b1b0', '#071519'], noir: ['Noir', '#ffffff', '#000000'], perso: ['Mes couleurs', '', ''] };
 const clair = h => { const n = parseInt(h.slice(1), 16); return .3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255) > 128; };
@@ -67,17 +70,30 @@ function ecran(th) { // couleurs des pages ; la lecture plein écran a les sienn
 }
 function choisir(th) { pref.th = nuit.th = th; save(); nSave(); ecran(th); teinte(); }
 $('b-reg').onclick = () => { peindreRegl(); $('regl').showModal(); $('regl').scrollTop = 0; };
+let saisie = ''; // zone ouverte sous les profils : '' rien, '+' ajout, 'nom' modification, 'sup' confirmation de suppression
+function changeProfil(id) { // les couleurs sont celles de toute l'appli : elles ne changent pas avec la personne
+  const { th, ct, cf } = nuit; for (const k in nuit) delete nuit[k]; profils.actif = id; Object.assign(nuit, neufN(), store.get(cleP(id), {}), { th, ct, cf }); store.set('profils', profils); edite = -1; saisie = '';
+}
+function zoneProfils() {
+  const nom = esc(profil().nom), champ = (v, t) => `<form class="pz" id="pf-f"><label>Prénom<input id="pf-n" maxlength="24" autocomplete="off" value="${v}"></label><button class="btn">${t}</button><button type="button" class="btn s" data-n="pf" data-i="">Annuler</button>${saisie === 'nom' && profils.liste.length > 1 ? '<button type="button" class="btn s" data-n="pf" data-i="sup">Supprimer ce profil</button>' : ''}</form>`;
+  return `<section class="pf" aria-label="Profils"><h2>Qui lit ?</h2><div class="pfl">${profils.liste.map(x => { const on = x.id === profils.actif, [s, a] = vers(on ? nuit.ici : store.get(cleP(x.id), {}).ici ?? neufN().ici); return `<button data-n="qui" data-i="${esc(x.id)}" aria-pressed="${on}"><b>${esc(x.nom)}</b><small>${nomS(s)}, verset ${a}</small></button>`; }).join('')}<button class="plus" data-n="pf" data-i="+">+ Ajouter une personne</button></div>${saisie === '+' ? champ('', 'Ajouter') : saisie === 'nom' ? champ(nom, 'Enregistrer') : saisie === 'sup' ? `<div class="pz" role="alert"><p>Supprimer le profil « ${nom} » et son suivi ? On ne pourra pas le récupérer.</p><button class="btn" data-n="pf-sup">Supprimer</button><button class="btn s" data-n="pf" data-i="">Garder</button></div>` : `<button class="lk" data-n="pf" data-i="nom">Modifier le profil « ${nom} »</button>`}</section>`;
+}
+function envoiProfil(e) {
+  if (e.target.id !== 'pf-f') return; e.preventDefault(); const nom = $('pf-n').value.trim().slice(0, 24); if (!nom) return $('pf-n').focus();
+  if (saisie === 'nom') { profil().nom = nom; store.set('profils', profils); saisie = ''; } else { nSave(); const id = Date.now().toString(36); profils.liste.push({ id, nom }); changeProfil(id); }
+  refaire(); document.querySelector('[data-n=qui][aria-pressed=true]').focus();
+}
 function pageNuit() {
   if (!nuit.sansF) { nuit.sansF = 1; nuit.fat = false; nSave(); } // seul le passage choisi s'affiche ; Al-Fatiha seulement si on la demande
   if (nuit.v !== 2) { const f = (nuit.prog || []).filter(p => p[3] === 1 || p[3] === 2); if (f.length === 3) nuit.fins = f.map((p, i) => [p[0], p[1], p[2], [2, 2, 1][i]]); nuit.v = 2; neuve(); }
   if (!nuit.prog.length || nuit.fait >= nuit.prog.length || nuit.fait && Date.now() - nuit.quand > 8 * 36e5) neuve();
   const P = nuit.prog, tot = Math.max(1, Math.round(P.reduce((n, p) => n + dureeX(p), 0))), act = document.activeElement?.id, [cs, ca] = vers(nuit.ici), U = UNITES[nuit.qu], nn = nuits(), fdate = new Date(Date.now() + (nn - 1) * 864e5).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   const K = P.filter(p => !p[3]), der = K.length ? segs(K.at(-1)).at(-1) : null, REP = { s: 'sourate et verset', p: 'page', j: 'juzʾ', h: 'ḥizb', r: 'quart de ḥizb' }, r = rangDe(DEB.r, nuit.ici), val = { p: rangDe(DEB.p, nuit.ici), j: Math.ceil(r / 8), h: Math.ceil(r / 4), r }[nuit.rep], mx = { p: 604, j: 30, h: 60, r: 240 }[nuit.rep];
-  $('page').innerHTML = `<h1>Tahajjud</h1><p class="intro">Chaque nuit, l’appli reprend le Coran là où vous vous êtes arrêté, jusqu’à la fin.</p><button class="btn s" id="nreg" onclick="document.getElementById('b-reg').click()">Réglages : ${MODES[nuit.mode][0].toLowerCase()}, couleurs, vitesse…</button>
+  $('page').innerHTML = `<h1>Tahajjud</h1><p class="intro">Chaque nuit, l’appli reprend le Coran là où vous vous êtes arrêté, jusqu’à la fin.</p>${zoneProfils()}<button class="btn s" id="nreg" onclick="document.getElementById('b-reg').click()">Réglages : ${MODES[nuit.mode][0].toLowerCase()}, couleurs, vitesse…</button>
 <div class="nu"><section><div class="nt"><h2>Programme de la nuit</h2><span>${P.length} rakʿât, environ ${tot} min à ${nuit.wpm} mots par minute</span></div>
 <ol class="np">${P.map((p, i) => { const j = sajda(p), m = p[3] === 3; return `<li${i < nuit.fait ? ' class="fait"' : ''}><button class="nl" data-n="edit" data-i="${i}" aria-expanded="${edite === i}"><span class="nk">${nomC(i)}</span><span><b>${nomP(p)}</b><small>${plage(p)}${j ? `, prosternation ${j}` : ''}${m ? ', choisi à part' : ''}${i < nuit.fait ? ', lu' : ''}</small></span><i lang="ar" dir="rtl">${esc(S[p[0] - 1][0])}</i><span>${duree(p)} min</span></button>${edite === i ? `<div class="ne"><label>Sourate<select id="ne-s">${optS(p[0])}</select></label><label>Du verset<input id="ne-a" type="number" inputmode="numeric" min="1" max="${nv(p[0])}" value="${p[1]}"></label><label>Au verset<input id="ne-b" type="number" inputmode="numeric" min="1" max="${nv(p[0])}" value="${p[2]}"></label>${nuit.libre[i] ? '<button class="btn s" data-n="suivi">Remettre la suite du Coran</button>' : ''}<button class="btn" data-n="ok">Terminé</button></div>${sorte(p) ? '' : '<p class="src np0">Si vous changez ce passage, la lecture du Coran se répartit sur les autres rakʿât.</p>'}` : ''}</li>`; }).join('')}</ol>
 <div class="row nd">${nuit.pos > 0 ? `<button class="btn" data-n="rep">Reprendre : ${nomK(nuit.pos)}</button><button class="btn s" data-n="go">Relire depuis le début</button><button class="btn s" data-n="neuve">Nouvelle nuit à partir d’ici</button>` : '<button class="btn" data-n="go">Commencer la lecture</button>'}</div></section>
-<section><h2>Votre lecture du Coran</h2><p class="ici">Vous en êtes à <b>${nomS(cs)}, verset ${ca}</b> (${ouEn(nuit.ici)}).${nuit.tours ? ` Coran terminé ${nuit.tours} fois.` : ''}</p><div class="nav1" role="img" aria-label="${Math.round(100 * nuit.ici / FIN)} % du Coran"><i style="width:${100 * nuit.ici / FIN}%"></i></div>
+<section><h2>${profils.liste.length > 1 ? `Lecture du Coran : ${esc(profil().nom)}` : 'Votre lecture du Coran'}</h2><p class="ici">Vous en êtes à <b>${nomS(cs)}, verset ${ca}</b> (${ouEn(nuit.ici)}).${nuit.tours ? ` Coran terminé ${nuit.tours} fois.` : ''}</p><div class="nav1" role="img" aria-label="${Math.round(100 * nuit.ici / FIN)} % du Coran"><i style="width:${100 * nuit.ici / FIN}%"></i></div>
 <div class="nf"><label>Choisir le point de départ par<select id="nd-r">${optV(Object.entries(REP), nuit.rep)}</select></label>${nuit.rep === 's' ? `<label>Sourate<select id="nd-s">${optS(cs)}</select></label><label>Verset<input id="nd-a" type="number" inputmode="numeric" min="1" max="${nv(cs)}" value="${ca}"></label>` : `<label>Numéro, de 1 à ${mx}<input id="nd-x" type="number" inputmode="numeric" min="1" max="${mx}" value="${val}"></label>`}</div>
 <h2>Chaque nuit</h2><div class="nf"><label>Prières de 2 rakʿât<select id="nq-np">${optV([1, 2, 3, 4, 5, 6].map(x => [x, `${x} (${2 * x} rakʿât)`]), nuit.np)}</select></label><label>Shafʿ et witr ensuite<select id="nq-sw">${optV([[1, 'oui, 3 rakʿât'], [0, 'non, déjà priés']], +nuit.sw)}</select></label><label>Quantité à lire<input id="nq-qn" type="number" inputmode="numeric" min="1" max="${U[2]}" value="${nuit.qn}"></label><label>en<select id="nq-qu">${optV(Object.entries(UNITES).map(([k, x]) => [k, x[0]]), nuit.qu)}</select></label><label>Deux premières rakʿât<select id="nq-leg">${optV([[0, 'comme les autres'], [1, 'légères (sunna)']], +nuit.leg)}</select></label></div>
 ${der ? `<p class="bilan">Cette nuit, vous lisez jusqu’à <b>${nomS(der[0])}, verset ${der[2]}</b>. ${nn === 1 ? 'Vous terminez le Coran cette nuit.' : `À ce rythme, vous terminez le Coran en <b>${nn} nuits</b>, vers le ${fdate}.`}</p>` : '<p class="bilan">Tous les passages sont choisis à part : la lecture du Coran n’avance pas.</p>'}
@@ -95,6 +111,9 @@ const clicN = e => {
     case 'th': choisir(i); foc = `[data-n=th][data-i="${i}"]`; break;
     case 'auto': nuit.auto = i === '1'; foc = `[data-n=auto][data-i="${i}"]`; break;
     case 'mode': nuit.mode = i; foc = `[data-n=mode][data-i="${i}"]`; break;
+    case 'qui': if (i !== profils.actif) { nSave(); changeProfil(i); } foc = '[data-n=qui][aria-pressed=true]'; break;
+    case 'pf': saisie = i; foc = i === '+' || i === 'nom' ? '#pf-n' : i ? '[data-n=pf][data-i=""]' : '[data-n=qui][aria-pressed=true]'; break;
+    case 'pf-sup': { const id = profils.actif; if (profils.liste.length < 2) return; profils.liste = profils.liste.filter(x => x.id !== id); try { localStorage.removeItem('coran.' + cleP(id)); } catch {} changeProfil(profils.liste[0].id); foc = '[data-n=qui][aria-pressed=true]'; break; }
     case 'go': return lireNuit(0);
     case 'rep': return lireNuit(nuit.pos);
   }
@@ -112,6 +131,7 @@ const chgN = e => {
   else { const k = { wpm: 'wpm', fat: 'fat', barre: 'barre', tr: 'tr', inv: 'inv', ct: 'ct', cf: 'cf' }[t.id.slice(3)]; nuit[k] = /^(fat|barre|tr|inv)$/.test(k) ? v === '1' : /^c/.test(k) ? v : +v; }
   if (/^nr-c/.test(t.id)) choisir('perso'); refaire();
 };
+$('page').addEventListener('submit', envoiProfil);
 for (const z of ['page', 'regl']) { $(z).addEventListener('click', clicN); $(z).addEventListener('change', chgN); }
 
 // Pages du mushaf : mots et lignes

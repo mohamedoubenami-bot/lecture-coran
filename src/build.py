@@ -1,6 +1,6 @@
 import base64,os,json
 R='/home/user/app/';r=lambda p:open(R+p,encoding='utf8').read()
-font=base64.b64encode(open('/tmp/npm/font/package/files/amiri-quran-arabic-400-normal.woff2','rb').read()).decode()
+font=base64.b64encode(open('/home/user/app/build/amiri-quran.woff2','rb').read()).decode()
 nb=lambda t:t.replace('« ','«\u00a0').replace(' »','\u00a0»')
 js=nb('\n'.join(r('src/'+f) for f in('core.js','lang.js','guide.js','explain.js','fin.js','cours.js','app.js')))
 js=js.replace('//%%NUIT%%',nb(r('src/tahajjud.js')));

@@ -22,9 +22,12 @@ const timing = async r => times[r] ||= RECIT.find(x => x[0] === r)[2] ? load('d-
 
 const inlOf = a => { const o = new Set(); a[4].forEach((m, k) => { for (let i = 1; i < m.length; i += 2) if (/\|INL/.test(TAGS[m[i]])) o.add(k); }); return o; };
 const cache = new Map();
+// Verset 0 : la basmala telle que la source l'écrit en tête de cette sourate (95 et 97 diffèrent de 1:1)
+const brut = (s, a) => a ? S[s - 1][4][a - 1] : [Q.b[s] || S[0][4][0][0], ...S[0][4][0].slice(1)], basDe = s => Q.b[s] ? [s, 0] : [1, 1];
 function verse(s, a) { // mots, lettres analysées
   const key = s + ':' + a; if (cache.has(key)) return cache.get(key);
-  const d = S[s - 1][4][a - 1], words = d[0].split(' '), all = analyse(words, inlOf(d)), o = { d, words, all, L: all.filter(l => !l.stop) };
+  const d = brut(s, a), words = d[0].split(' '), all = analyse(words, inlOf(d)), o = { d, words, all, L: all.filter(l => !l.stop) };
+  for (const l of all) { const w = words[l.w], p = i => { let n = 0, D = disp(w); for (let c = 0; c <= i && c < w.length; c++) { while (D[c + n] === ' ' && w[c] !== '\u00A0') n++; } return i + n; }; if (disp(w) !== w) { const j = p(l.j - 1) + 1; l.i = p(l.i); l.j = j; } } // position dans le mot affiché
   if (cache.size > 400) cache.clear(); cache.set(key, o); return o;
 }
 const colorOf = l => { for (const g of ['m6', 'm4', 'm2', 'gh', 'q', 'm1', 'mu', 'tf']) if (l.r.some(r => RULES[r] && RULES[r][1] === g && !(r === 'idghaam_no_ghunnah' && isTanwin(l)))) // la lettre qui porte le tanwin se prononce : pas de gris
@@ -44,19 +47,20 @@ function paintVerse(el) { const s = +el.dataset.s, v = verse(s, +el.dataset.a);
 function repaint() { clearHL(); document.querySelectorAll('.vv').forEach(e => { seen.unobserve(e); seen.observe(e); }); if (cur) bigPaint(); }
 
 // --- Affichage d'une sourate ---
-// Le texte source note le tanwin décalé par un petit mîm ajouté : on affiche le vrai signe du mushaf (même longueur)
-const CGJ = '\u034F', OPEN = { 'ًۭ': '\u08F0', 'ٌۭ': '\u08F1', 'ٍۢ': '\u08F2' }, OPEN_OF = { '\u08F0': A.FATHATAN, '\u08F1': A.DAMMATAN, '\u08F2': A.KASRATAN };
-const disp = w => w.replace(/[ًٌ]ۭ|ٍۢ/g, m => OPEN[m] + CGJ);
-const spread = l => Object.keys(OPEN).some(o => l.m.includes(o)); // tanwin à traits décalés
+// RÈGLE ABSOLUE : le texte du Coran s'affiche caractère pour caractère comme dans la source (contrôle : src/texte_test.cjs).
+// Les données collent les signes d'arrêt au mot pour l'analyse ; disp() rend l'espace que la source met autour d'eux.
+const OPEN = ['\u064B\u06ED', '\u064C\u06ED', '\u064D\u06E2'];
+function disp(w) { return w.replace(/(\u06DC(?=[\u06D6-\u06DB]|$)|[\u06D6-\u06DB\u06E9])/g, ' $1').replace(/^\u06DE/, '\u06DE ').replace('\u00A0', ' '); }
+const spread = l => OPEN.some(o => l.m.includes(o)); // tanwin à traits décalés
 const gloss = (d, k) => d[3][k];
-const wordsHTML = (s, a) => { const d = S[s - 1][4][a - 1]; return `<p class="ar vv" lang="ar" data-s="${s}" data-a="${a}">` + d[0].split(' ').map((w, k) => `<span class="w" role="button" tabindex="0" data-k="${k}"><span>${esc(disp(w))}</span><small class="ph" lang="ar-Latn">${esc(d[2][k])}</small><small class="gl">${esc(gloss(d, k))}</small></span>`).join(' ') + '</p>'; };
+const wordsHTML = (s, a) => { const d = brut(s, a); return `<p class="ar vv" lang="ar" data-s="${s}" data-a="${a}">` + d[0].split(' ').map((w, k) => `<span class="w" role="button" tabindex="0" data-k="${k}"><span>${esc(disp(w))}</span><small class="ph" lang="ar-Latn">${esc(d[2][k])}</small><small class="gl">${esc(gloss(d, k))}</small></span>`).join(' ') + '</p>'; };
 const key = (s, a) => s + ':' + a;
 function show(s, a = 1, scroll = true) {
   stop(); pref.s = s; pref.a = Math.min(a, S[s - 1][4].length); save(); clearHL(); seen.disconnect();
   const x = S[s - 1], n = x[4].length;
   $('nom').textContent = `${s}. ${x[1]}`; $('nomar').textContent = x[0]; $('sub').textContent = `${x[2]}, ${n} versets, révélée à ${x[3] ? 'La Mecque' : 'Médine'}`;
   $('sourate').value = s; $('verset').max = n;
-  $('texte').innerHTML = (s !== 1 && s !== 9 ? `<div class="bis">${wordsHTML(1, 1)}</div>` : '') + x[4].map((d, i) => { const k = key(s, i + 1);
+  $('texte').innerHTML = (s !== 1 && s !== 9 ? `<div class="bis">${wordsHTML(...basDe(s))}</div>` : '') + x[4].map((d, i) => { const k = key(s, i + 1);
     return `<section class="v" id="v${i + 1}"><div class="vt"><b>${i + 1}</b><button data-do="play">Écouter</button><button data-do="rec">M’enregistrer</button><button data-do="lu" aria-pressed="${!!lus[k]}">Je sais le lire</button><button data-do="rev" aria-pressed="${!!revoir[k]}">À revoir</button></div>${wordsHTML(s, i + 1)}<p class="fr">${esc(d[1])}</p></section>`; }).join('');
   $('nav').innerHTML = (s > 1 ? `<button class="btn s" data-go="${s - 1}">Sourate précédente : ${esc(S[s - 2][1])}</button>` : '') + (s < 114 ? `<button class="btn" data-go="${s + 1}">Sourate suivante : ${esc(S[s][1])}</button>` : '');
   document.querySelectorAll('.vv').forEach(e => seen.observe(e));
@@ -134,6 +138,7 @@ function step(d) { const a = pref.a + d; if (a < 1 || a > S[pref.s - 1][4].lengt
 // Un mot seul, découpé dans la récitation du verset
  // minutages déjà ouverts : Safari exige que la lecture parte pendant le clic
 async function playWord(s, a, k, rate, z = k) { // z : dernier mot
+  if (!a) s = a = 1;
   stop(); $('msg').textContent = $('pmsg').textContent = ''; prime(wa); let r = voice(pref.rec, s), T = r in ready ? ready[r] : await prep(r); if (!T || !T[s - 1][a - 1][2 * k + 1]) { r = 'Husary_64kbps'; T = ready[r] || await prep(r); }
   const t = T[s - 1][a - 1]; if (!t[2 * k + 1] || !t[2 * z + 1]) { (vue === 'lire' ? $('snd') : $('pmsg')).textContent = 'Le minutage de ce mot n’est pas disponible.'; return; }
   let g; try { g = await clip(r, s, a); } catch (e) { return fail(e); }
@@ -170,7 +175,7 @@ function inkMap(text, letters, fs) {
   cv.canvas.width = W; cv.canvas.height = H; cv.font = font; cv.direction = 'rtl'; cv.textAlign = 'right';
   const draw = (t, dx = 0) => { cv.clearRect(0, 0, W, H); cv.fillText(t, pad + w - dx, by); const d = cv.getImageData(0, 0, W, H).data, o = new Uint8Array(W * H); for (let i = 0; i < o.length; i++) o[i] = d[4 * i + 3] > 90; return o; };
   const full = draw(text), own = new Uint8Array(W * H), marks = [];
-  for (const l of letters) for (let i = l.i; i < l.j; i++) { const c = text[i]; if (!/\p{Mn}/u.test(c) || c === CGJ) continue; const n = text[i + 1] === CGJ ? 2 : 1; marks.push({ l, m: l.stop || c === l.b ? '' : c in OPEN_OF ? OPEN_OF[c] : c, i, n }); }
+  for (const l of letters) for (let i = l.i; i < l.j; i++) { const c = text[i]; if (!/\p{Mn}/u.test(c)) continue; const n = OPEN.includes(c + text[i + 1]) ? 2 : 1; marks.push({ l, m: l.stop || c === l.b ? '' : c, i, n }); i += n - 1; }
   const bare = draw([...text].filter(c => !/\p{Mn}/u.test(c)).join(''));
   for (const k of marks) { const t = text.slice(0, k.i) + text.slice(k.i + k.n), o = draw(t), dw = w0 - cv.measureText(t).width; k.px = [];
     if (Math.abs(dw) > .4) { const q = draw(t, dw); for (let i = 0; i < o.length; i++) o[i] |= q[i]; } // sans ce signe le mot change de largeur : on compare aussi calé à gauche
@@ -204,12 +209,13 @@ function open(s, a, k, ev, node) {
   let h = null; if (ev && ev.clientX) h = hit(node, v.words[k], letters, ev.clientX, ev.clientY);
   cur = { s, a, k, l: h?.l || letters.find(l => !l.stop), m: h?.m || '' }; detail(); $('side').classList.add('open'); $('side').scrollTop = 0;
 }
-const tileMark = (c, l) => 'ـ' + (l && spread(l) && TANWIN.includes(c) ? Object.keys(OPEN_OF).find(o => OPEN_OF[o] === c) : c), markIn = (l, c) => (c === '\u06E2' || c === '\u06ED') && spread(l);
+const tileMark = (c, l) => 'ـ' + (l && spread(l) && TANWIN.includes(c) ? OPEN.find(o => o[0] === c) : c), markIn = (l, c) => (c === '\u06E2' || c === '\u06ED') && spread(l);
 // Sens d'un tanwin selon la façon dont il est dessiné
 const tanNote = (l, m) => !TANWIN.includes(m) ? '' : spread(l) ? ' Ses deux traits sont décalés : le « n » n’est pas prononcé clairement, il se cache ou se fond dans la lettre suivante.' : /[ۭۢ]/.test(l.m) ? ' Le petit mîm qui l’accompagne change ce « n » en « m » devant un bâʾ.' : ' Ses deux traits sont l’un au-dessus de l’autre : le « n » se prononce clairement.';
 const cap = t => t[0].toUpperCase() + t.slice(1);
 // Fiche détaillée d'un signe ; les exemples [2:7|mot] deviennent du texte arabe avec leur référence
-const rich = t => esc(t).replace(/\[(\d+:\d+)\|([^\]]+)\]/g, (_, r, w) => `<span class="ex"><bdi lang="ar">${disp(w)}</bdi> <small>${r}</small></span>`);
+const duVerset = (r, t) => { const [s, a] = r.split(':'), W = brut(+s, +a)[0].split(' '), q = t.split(' ').map(sansArret), k = W.findIndex((_, i) => q.every((x, j) => W[i + j] && sansArret(W[i + j]) === x)); return W.slice(k, k + q.length).map(disp).join(' '); }; // toujours recopié du verset, jamais retapé
+const rich = t => esc(t).replace(/\[(\d+:\d+)\|([^\]]+)\]/g, (_, r, w) => `<span class="ex"><bdi lang="ar">${duVerset(r, w)}</bdi> <small>${r}</small></span>`);
 const guide = c => GUIDE[c] ? GUIDE[c].s.map(([t, x]) => `<div><dt>${t}</dt><dd>${rich(x)}</dd></div>`).join('') : '';
 const more = c => GUIDE[c] ? `<h4>En savoir plus sur ce signe</h4><dl>${guide(c)}</dl>` : '';
 // Lâm-alif (لا) : les deux lettres se croisent. En haut, le trait de droite est le lâm, celui de gauche l'alif.
@@ -263,7 +269,7 @@ function detail() {
 <h2>Lettres et signes</h2><div class="tiles">${letters.map((l, i) => `<div class="tile"><button lang="ar" data-i="${i}" data-m="">${esc(l.b === A.DAGGER || l.b === A.HAMZA_UP || l.stop && l.b !== '۞' && l.b !== '۩' ? tileMark(l.b) : l.b)}</button>${[...l.m].filter(c => !markIn(l, c)).map(c => `<button lang="ar" data-i="${i}" data-m="${c}" aria-label="${esc((MARKS[c] || ['signe'])[0])}">${tileMark(c, l)}</button>`).join('')}</div>`).join('')}</div><div id="un" class="card" aria-live="polite"></div>
 <h2>Grammaire</h2>${segs.map(x => `<div class="sg"><i lang="ar">${esc(x.ar)}</i><div><b>${esc(x.name)}</b>${x.d.length ? '<br>' + esc(x.d.join(', ')) : ''}</div></div>`).join('')}
 ${main.t.LEM ? `<div class="sg"><i lang="ar">${esc(main.t.LEM)}</i><div><b>Forme du dictionnaire</b>${vf ? `<br>verbe de forme ${vf[0]}, modèle <span lang="ar">${vf[1]}</span>` : ''}</div></div>` : ''}${root ? `<div class="sg"><i lang="ar">${esc([...root].join(' '))}</i><div><b>Racine</b><br><span id="nocc"></span></div></div><div class="occ" id="occ"></div>` : ''}
-<p class="src">Sourate ${s}, verset ${a}, mot ${k + 1}</p>`;
+<p class="src">Sourate ${s}, ${a ? `verset ${a}` : 'basmala'}, mot ${k + 1}</p>`;
   $('w1').onclick = () => playWord(s, a, k, 1); $('w2').onclick = () => playWord(s, a, k, .6);
   $('big').onclick = e => { const h = hit($('big').firstChild.firstChild, v.words[k], letters, e.clientX, e.clientY); if (h) { cur.l = h.l; cur.m = h.m; one(); } };
   $('det').querySelector('.tiles').onclick = e => { const b = e.target.closest('button'); if (b) { cur.l = letters[b.dataset.i]; cur.m = b.dataset.m; one(); } };
@@ -298,7 +304,7 @@ function family(root) {
   if (!roots) { roots = new Map(); const R = TAGS.map(t => /ROOT:([^|]+)/.exec(t)?.[1]); S.forEach((x, s) => x[4].forEach((d, a) => d[4].forEach((m, k) => { for (let i = 1; i < m.length; i += 2) { const r = R[m[i]]; if (r) { let o = roots.get(r); if (!o) roots.set(r, o = []); o.push([s + 1, a + 1, k]); } } }))); }
   const o = roots.get(root), n = Math.min(8, o.length), st = o.length / n;
   $('nocc').textContent = o.length === 1 ? 'Présente une seule fois dans le Coran' : `Présente ${o.length.toLocaleString('fr-FR')} fois dans le Coran`;
-  if (o.length > 1) $('occ').innerHTML = Array.from({ length: n }, (_, i) => o[Math.floor(i * st)]).map(([s, a, k]) => `<button data-s="${s}" data-a="${a}" data-k="${k}">${s}:${a} <span lang="ar" style="font-family:'Amiri Quran'">${esc(disp(S[s - 1][4][a - 1][0].split(' ')[k]).replace(/[ۖ-ۛ۞۩]/g, ''))}</span></button>`).join('');
+  if (o.length > 1) $('occ').innerHTML = Array.from({ length: n }, (_, i) => o[Math.floor(i * st)]).map(([s, a, k]) => `<button data-s="${s}" data-a="${a}" data-k="${k}">${s}:${a} <span lang="ar" style="font-family:'Amiri Quran'">${esc(disp(S[s - 1][4][a - 1][0].split(' ')[k]))}</span></button>`).join('');
   $('occ').onclick = e => { const b = e.target.closest('button'); if (b) { show(+b.dataset.s, +b.dataset.a); open(+b.dataset.s, +b.dataset.a, +b.dataset.k); } };
 }
 
@@ -330,7 +336,7 @@ $('b-prog').onclick = () => {
 $('lgd').innerHTML = Object.entries(SHORT).map(([g, n]) => `<button data-g="${g}" style="--c:var(--${g});--b:var(--${g}b)">${n}</button>`).join(''); $('lgd').onclick = e => { if (e.target.dataset.g) { $('b-leg').onclick(); document.getElementById('r-' + e.target.dataset.g).scrollIntoView(); } };
 // --- Affichage du cours et des subtilités ---
 const arTxt = t => esc(t).replace(/[\u0621-\u065F\u0670-\u06ED\u08F0-\u08F2]+(?: [\u0621-\u065F\u0670-\u06ED]+)*|ـ[\u064B-\u0670\u06D6-\u06ED]+/g, m => `<bdi lang="ar">${m}</bdi>`);
-const sansArret = w => w.replace(/[ۖ-ۛ۞۩ۭۢ]/g, '').normalize('NFC');
+function sansArret(w) { return w.replace(/[ۖ-ۛ۞۩ۭۢ]/g, '').normalize('NFC'); } // pour comparer seulement, jamais affiché
 function exemple(e) { // mots du verset, avec leurs couleurs de tajwid
   const [r, t, l, n] = e.split('|'), [s, a] = r.split(':').map(Number), W = verse(s, a).words.map(sansArret), q = t.split(' ').map(sansArret), k = W.findIndex((_, i) => q.every((x, j) => W[i + j] === x));
   return `<li><button class="ecoute" data-ex="${s},${a},${k},${k + q.length - 1}" aria-label="Écouter ${esc(l)}"><span lang="ar" dir="rtl">${verse(s, a).words.slice(k, k + q.length).map(w => `<span>${esc(disp(w))}</span>`).join(' ')}</span></button><div><b class="snd">${esc(l)}</b>${n ? `<br>${arTxt(n)}` : ''}<br><button class="lien" data-va="${s},${a},${k}">Voir le verset ${r}</button></div></li>`;

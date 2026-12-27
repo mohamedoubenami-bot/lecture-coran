@@ -48,7 +48,7 @@ juz=J(N+'fa/package/dist/data/juzs.json') if os.path.exists(N+'fa/package/dist/d
 def dump(name,o):
   b=json.dumps(o,ensure_ascii=False,separators=(',',':')).encode();z=gzip.compress(b,9,mtime=0)
   open(OUT+name+'.b64','w').write(base64.b64encode(z).decode());print(name,len(b),len(z))
-D={'s':data,'t':list(tags),'j':[x['start_ayah_number'] for x in juz]}
+SRC=json.load(open(OUT+'source.json'));D={'b':{k:v for k,v in SRC['basmala'].items() if v!=SRC['versets'][0][0]},'s':data,'t':list(tags),'j':[x['start_ayah_number'] for x in juz]}
 dump('quran',D)
 json.dump(D,open(OUT+'quran.json','w'),ensure_ascii=False)
 def T(f):

@@ -1,8 +1,10 @@
 import base64,os,json
 R='/home/user/app/';r=lambda p:open(R+p,encoding='utf8').read()
 font=base64.b64encode(open('/home/user/app/build/amiri-quran.woff2','rb').read()).decode()
+# Police du Complexe Roi Fahd : fichier d'origine, non modifié (sa licence l'interdit)
+hafs=base64.b64encode(open(R+'build/UthmanicHafs1Ver18.woff2','rb').read()).decode()
 nb=lambda t:t.replace('« ','«\u00a0').replace(' »','\u00a0»')
-js=nb('\n'.join(r('src/'+f) for f in('core.js','lang.js','guide.js','explain.js','fin.js','cours.js','app.js')))
+js=nb('\n'.join(r('src/'+f) for f in('core.js','lang.js','guide.js','explain.js','fin.js','aff.js','cours.js','app.js')))
 js=js.replace('//%%NUIT%%',nb(r('src/tahajjud.js')));
 # Débuts des 604 pages et des 240 quarts de ḥizb, en numéro de verset depuis le début du Coran (0 = 1:1)
 _b=[0]
@@ -13,7 +15,7 @@ gen=json.loads(r('src/cours.gen.json'));js=js.replace('%%NB%%',gen['NB']).replac
 data='\n'.join(f'<script type="application/octet-stream" id="d-{f[:-4]}">{r("build/"+f)}</script>' for f in sorted(os.listdir(R+'build')) if f.endswith('.b64'))
 gl='Traduction mot à mot : <a href="https://github.com/DrUsamaN/CoranMot">Dr Usama Nonnenmacher</a>, reprise sans modification. Phonétique : Quran.com.'
 h=r('src/page.html')
-for k,v in(('FONT',font),('GLOSSRC',gl),('DATA',data),('JS',js)): h=h.replace('%%'+k+'%%',v)
+for k,v in(('FONT',font),('HAFS',hafs),('ICONE',base64.b64encode(open(R+'icone/favicon.svg','rb').read()).decode()),('GLOSSRC',gl),('DATA',data),('JS',js)): h=h.replace('%%'+k+'%%',v)
 os.makedirs(R+'dist',exist_ok=True);open(R+'dist/lecture-du-coran.html','w',encoding='utf8').write(h);print(len(h.encode())/1e6,'Mo')
 
 # Version publiée dans Claude (dossier site/) : audio livré avec la page

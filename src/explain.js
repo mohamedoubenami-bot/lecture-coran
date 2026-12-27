@@ -23,14 +23,14 @@ function whyCase(t, seg, segs, prevSegs) {
   const i = segs.indexOf(seg), before = segs.slice(0, i).reverse().find(s => s.t.part !== 'DET');
   const pl = prevSegs && prevSegs[prevSegs.length - 1];
   if (t.case === 'GEN') {
-    if (before && before.t.part === 'P') return `Il est au cas indirect parce que la préposition ${before.ar} le précède.`;
-    if (pl && pl.t.part === 'P') return `Il est au cas indirect parce qu’il suit la préposition ${pl.ar}.`;
+    if (before && before.t.part === 'P') return `Il est au cas indirect parce que la préposition ${before.mq} le précède.`;
+    if (pl && pl.t.part === 'P') return `Il est au cas indirect parce qu’il suit la préposition ${pl.mq}.`;
     if (t.f.has('ADJ')) return 'Il s’accorde avec le nom qu’il qualifie, qui est au cas indirect.';
     if (before && before.t.part === 'CONJ') return 'Il est coordonné à un mot qui est lui-même au cas indirect.';
     return 'Le cas indirect vient d’une préposition placée avant, ou marque le complément du nom (« de… »).';
   }
   if (t.case === 'ACC') {
-    if (pl && pl.t.part === 'ACC') return `Il est au cas direct parce qu’il suit ${pl.ar}.`;
+    if (pl && pl.t.part === 'ACC') return `Il est au cas direct parce qu’il suit ${pl.mq}.`;
     if (t.f.has('ADJ')) return 'Il s’accorde avec le nom qu’il qualifie, ou sert d’attribut.';
     return 'Le cas direct marque le complément du verbe, une circonstance (temps, manière, état), ou le nom qui suit إِنَّ et ses semblables.';
   }
@@ -102,8 +102,8 @@ function markRole(l, mark, ctx) {
 function letterRole(l, ctx) {
   const { L, segs, word } = ctx, seg = segOf(word, segs, l.i), t = seg.t, d = seg.d.length ? ` (${seg.d.join(', ')})` : '';
   if (l.inl) return 'Lettre isolée au début de la sourate : elle se lit par son nom.';
-  if (seg.kind === 'part') return `Appartient à ${seg.ar} : ${seg.name.toLowerCase()}${d}.`;
-  if (seg.kind === 'pron') return `Appartient au pronom ${seg.ar} : ${seg.name.toLowerCase()}${d}.`;
+  if (seg.kind === 'part') return `Appartient à ${seg.mq} : ${seg.name.toLowerCase()}${d}.`;
+  if (seg.kind === 'pron') return `Appartient au pronom ${seg.mq} : ${seg.name.toLowerCase()}${d}.`;
   const segL = L.filter(x => x.w === l.w && !x.stop && segOf(word, segs, x.i) === seg);
   if (seg.kind === 'verb') {
     if (t.f.has('IMPF') && segL[0] === l && 'أينت'.includes(l.b)) return `Préfixe de l’inaccompli : il indique la personne (${(PERSON[t.person] || [''])[0]}).`;

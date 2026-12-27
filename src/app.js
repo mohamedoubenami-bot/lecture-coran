@@ -22,13 +22,14 @@ const timing = async r => times[r] ||= RECIT.find(x => x[0] === r)[2] ? load('d-
 
 const inlOf = a => { const o = new Set(); a[4].forEach((m, k) => { for (let i = 1; i < m.length; i += 2) if (/\|INL/.test(TAGS[m[i]])) o.add(k); }); return o; };
 const cache = new Map();
-// Verset 0 : la basmala telle que la source l'écrit en tête de cette sourate (95 et 97 diffèrent de 1:1)
-const basm = s => { const v = S[0][4][0], b = Q.b[s]; if (!b) return v; const m = v[4][0].slice(), w = b.split(' ')[0]; m[0] = w.slice(0, w.length - m.filter((_, i) => i && i % 2 === 0).join('').length); return [b, ...v.slice(1, 4), [m, ...v[4].slice(1)]]; };
-const brut = (s, a) => a ? S[s - 1][4][a - 1] : basm(s), basDe = s => Q.b[s] ? [s, 0] : [1, 1];
+// Verset 0 : la basmala en tête de sourate, recopiée de 1:1
+const brut = (s, a) => a ? S[s - 1][4][a - 1] : S[0][4][0];
 function verse(s, a) { // mots, lettres analysées
   const key = s + ':' + a; if (cache.has(key)) return cache.get(key);
-  const d = brut(s, a), words = d[0].split(' '), all = analyse(words, inlOf(d)), o = { d, words, all, L: all.filter(l => !l.stop) };
-  for (const l of all) { const w = words[l.w], p = i => { let n = 0, D = disp(w); for (let c = 0; c <= i && c < w.length; c++) { while (D[c + n] === ' ' && w[c] !== '\u00A0') n++; } return i + n; }; if (disp(w) !== w) { const j = p(l.j - 1) + 1; l.i = p(l.i); l.j = j; } } // position dans le mot affiché
+  const d = brut(s, a), words = d[0].split(' '), aff = affiche(d), L = analyse(words, inlOf(d)).filter(l => !l.stop), all = [];
+  words.forEach((_, k) => { const T = L.filter(l => l.w === k), st = aligner(T, aff.t[k]).stops.map(x => ({ ...x, w: k, d: [], c: x.b })); // positions et signes d'arrêt du mot affiché
+    for (const l of T) { while (st.length && !l.cache && st[0].i < l.i) all.push(st.shift()); all.push(l); } all.push(...st); });
+  const o = { d, words, aff, all, L };
   if (cache.size > 400) cache.clear(); cache.set(key, o); return o;
 }
 const colorOf = l => { for (const g of ['m6', 'm4', 'm2', 'gh', 'q', 'm1', 'mu', 'tf']) if (l.r.some(r => RULES[r] && RULES[r][1] === g && !(r === 'idghaam_no_ghunnah' && isTanwin(l)))) // la lettre qui porte le tanwin se prononce : pas de gris
@@ -43,26 +44,28 @@ const seen = new IntersectionObserver(es => { for (const e of es) if (e.isInters
 // Règles à nommer sous le mot (les plus fréquentes, 2 temps, muettes et épaisses, restent en couleur seule)
 const named = ls => { const o = new Map(); for (const l of ls) for (const r of l.r) if (RULES[r] && NAMED.test(r)) o.set(RULES[r][0], RULES[r][1] || 'nz'); return [...o]; };
 function paintVerse(el) { const s = +el.dataset.s, v = verse(s, +el.dataset.a);
-  if (!el.dataset.nr) { el.dataset.nr = 1; el.querySelectorAll('.w').forEach((w, k) => w.insertAdjacentHTML('beforeend', named(v.all.filter(l => l.w === k)).map(([n, g]) => `<small class="ru" style="--c:var(--${g});--b:var(--${g}b)">${n}</small>`).join(''))); }
-  if (!pref.tj) return; el.querySelectorAll('.w').forEach((w, k) => paint(w.firstChild.firstChild, v.all.filter(l => l.w === k))); }
+  if (!el.dataset.nr) { el.dataset.nr = 1; el.querySelectorAll('.w').forEach((w, k) => w.insertAdjacentHTML('beforeend', named(lettres(v, k)).map(([n, g]) => `<small class="ru" style="--c:var(--${g});--b:var(--${g}b)">${n}</small>`).join(''))); }
+  if (!pref.tj) return; el.querySelectorAll('.w').forEach((w, k) => paint(w.firstChild.firstChild, lettres(v, k))); }
 function repaint() { clearHL(); document.querySelectorAll('.vv').forEach(e => { seen.unobserve(e); seen.observe(e); }); if (cur) bigPaint(); }
 
 // --- Affichage d'une sourate ---
 // RÈGLE ABSOLUE : le texte du Coran s'affiche caractère pour caractère comme dans la source (contrôle : src/texte_test.cjs).
-// Les données collent les signes d'arrêt au mot pour l'analyse ; disp() rend l'espace que la source met autour d'eux.
-const OPEN = ['\u064B\u06ED', '\u064C\u06ED', '\u064D\u06E2'];
-function disp(w) { return w.replace(/(\u06DC(?=[\u06D6-\u06DB]|$)|[\u06D6-\u06DB\u06E9])/g, ' $1').replace(/^\u06DE/, '\u06DE ').replace('\u00A0', ' '); }
-const spread = l => OPEN.some(o => l.m.includes(o)); // tanwin à traits décalés
+// Chaque mot montré est une tranche du texte de la source (aff.js) : aucun caractère n'est ajouté, retiré ni remplacé.
+const lettres = (v, k) => v.all.filter(l => l.w === k && !l.cache); // lettres visibles d'un mot
+const mots1 = (s, a, i = 0, j = 1e4) => { const x = affiche(brut(s, a)); return x.t.slice(i, j).map((w, k) => w + (i + k + 1 < Math.min(j, x.t.length) ? x.s[i + k] : '')).join(''); };
 const gloss = (d, k) => d[3][k];
-const wordsHTML = (s, a) => { const d = brut(s, a); return `<p class="ar vv" lang="ar" data-s="${s}" data-a="${a}">` + d[0].split(' ').map((w, k) => `<span class="w" role="button" tabindex="0" data-k="${k}"><span>${esc(disp(w))}</span><small class="ph" lang="ar-Latn">${esc(d[2][k])}</small><small class="gl">${esc(gloss(d, k))}</small></span>`).join(' ') + '</p>'; };
+const wordsHTML = (s, a) => { const d = brut(s, a), x = affiche(d); return `<p class="ar vv" lang="ar" data-s="${s}" data-a="${a}">` + x.t.map((w, k) => `<span class="w" role="button" tabindex="0" data-k="${k}"><span>${esc(w)}</span><small class="ph" lang="ar-Latn">${esc(d[2][k])}</small><small class="gl">${esc(gloss(d, k))}</small></span>` + x.s[k]).join('') + (a ? `<span class="fv">${x.f}</span>` : '') + '</p>'; };
+// Boutons d'un verset : une icône, et son nom pour l'infobulle et les lecteurs d'écran
+const ICO = { play: ['Écouter ce verset', '<path d="M8 5l11 7-11 7z" fill="currentColor"/>'], rec: ['M’enregistrer', '<g class="mic"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></g><rect class="stp" x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/>'], lu: ['Je sais le lire', '<path d="M5 12.5l4.5 4.5L19 7.5"/>'], rev: ['À revoir', '<path d="M7 4h10v16l-5-4-5 4z"/>'] };
+const btnV = (t, on) => `<button data-do="${t}" title="${ICO[t][0]}" aria-label="${ICO[t][0]}"${on === undefined ? '' : ` aria-pressed="${on}"`}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[t][1]}</svg></button>`;
 const key = (s, a) => s + ':' + a;
 function show(s, a = 1, scroll = true) {
   stop(); pref.s = s; pref.a = Math.min(a, S[s - 1][4].length); save(); clearHL(); seen.disconnect();
   const x = S[s - 1], n = x[4].length;
   $('nom').textContent = `${s}. ${x[1]}`; $('nomar').textContent = x[0]; $('sub').textContent = `${x[2]}, ${n} versets, révélée à ${x[3] ? 'La Mecque' : 'Médine'}`;
   $('sourate').value = s; $('verset').max = n;
-  $('texte').innerHTML = (s !== 1 && s !== 9 ? `<div class="bis">${wordsHTML(...basDe(s))}</div>` : '') + x[4].map((d, i) => { const k = key(s, i + 1);
-    return `<section class="v" id="v${i + 1}"><div class="vt"><b>${i + 1}</b><button data-do="play">Écouter</button><button data-do="rec">M’enregistrer</button><button data-do="lu" aria-pressed="${!!lus[k]}">Je sais le lire</button><button data-do="rev" aria-pressed="${!!revoir[k]}">À revoir</button></div>${wordsHTML(s, i + 1)}<p class="fr">${esc(d[1])}</p></section>`; }).join('');
+  $('texte').innerHTML = (s !== 1 && s !== 9 ? `<div class="bis">${wordsHTML(1, 0)}</div>` : '') + x[4].map((d, i) => { const k = key(s, i + 1);
+    return `<section class="v" id="v${i + 1}"><div class="vt"><b>${i + 1}</b>${btnV('play')}${btnV('rec')}${btnV('lu', !!lus[k])}${btnV('rev', !!revoir[k])}</div>${wordsHTML(s, i + 1)}<p class="fr">${esc(d[1])}</p></section>`; }).join('');
   $('nav').innerHTML = (s > 1 ? `<button class="btn s" data-go="${s - 1}">Sourate précédente : ${esc(S[s - 2][1])}</button>` : '') + (s < 114 ? `<button class="btn" data-go="${s + 1}">Sourate suivante : ${esc(S[s][1])}</button>` : '');
   document.querySelectorAll('.vv').forEach(e => seen.observe(e));
   mark(pref.a, scroll && pref.a > 1); if (!scroll || pref.a === 1) scrollTo(0, 0);
@@ -160,8 +163,8 @@ async function record(btn, k) {
   if (mr) { mr.stop(); return; }
   stop(); let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { $('msg').textContent = 'Le micro n’est pas accessible. Autorisez-le dans le navigateur, puis réessayez.'; $('msg').scrollIntoView({ block: 'center' }); return; }
   const parts = []; mr = new MediaRecorder(st); mr.ondataavailable = e => parts.push(e.data);
-  mr.onstop = () => { st.getTracks().forEach(t => t.stop()); mr = null; btn.textContent = 'M’enregistrer'; const old = takes[k]; if (old) { URL.revokeObjectURL(old.src); old.remove(); } const p = document.createElement('audio'); p.controls = true; p.src = URL.createObjectURL(new Blob(parts)); p.style.cssText = 'width:100%;margin-top:8px'; takes[k] = p; btn.closest('.v').append(p); };
-  mr.start(); btn.textContent = 'Arrêter l’enregistrement';
+  mr.onstop = () => { st.getTracks().forEach(t => t.stop()); mr = null; btn.classList.remove('enr'); btn.title = btn.ariaLabel = ICO.rec[0]; const old = takes[k]; if (old) { URL.revokeObjectURL(old.src); old.remove(); } const p = document.createElement('audio'); p.controls = true; p.src = URL.createObjectURL(new Blob(parts)); p.style.cssText = 'width:100%;margin-top:8px'; takes[k] = p; btn.closest('.v').append(p); };
+  mr.start(); btn.classList.add('enr'); btn.title = btn.ariaLabel = 'Arrêter l’enregistrement';
 }
 
 // --- Clic : mot, lettre, signe ---
@@ -171,16 +174,28 @@ const cv = document.createElement('canvas').getContext('2d', { willReadFrequentl
 const inks = new Map();
 function inkMap(text, letters, fs) {
   const id = text + fs; if (inks.has(id)) return inks.get(id);
-  const font = `${fs}px "Amiri Quran"`; cv.font = font;
+  const font = `${fs}px "Hafs"`; cv.font = font;
   const pad = Math.ceil(fs * .6), w0 = cv.measureText(text).width, w = Math.ceil(w0), W = w + 2 * pad, H = Math.ceil(fs * 4.6), by = Math.round(fs * 2.7);
   cv.canvas.width = W; cv.canvas.height = H; cv.font = font; cv.direction = 'rtl'; cv.textAlign = 'right';
   const draw = (t, dx = 0) => { cv.clearRect(0, 0, W, H); cv.fillText(t, pad + w - dx, by); const d = cv.getImageData(0, 0, W, H).data, o = new Uint8Array(W * H); for (let i = 0; i < o.length; i++) o[i] = d[4 * i + 3] > 90; return o; };
   const full = draw(text), own = new Uint8Array(W * H), marks = [];
-  for (const l of letters) for (let i = l.i; i < l.j; i++) { const c = text[i]; if (!/\p{Mn}/u.test(c)) continue; const n = OPEN.includes(c + text[i + 1]) ? 2 : 1; marks.push({ l, m: l.stop || c === l.b ? '' : c, i, n }); i += n - 1; }
+  for (const l of letters) { if (l.stop && /\p{Mn}/u.test(l.b)) marks.push({ l, m: '', i: l.i, n: 1 }); for (const x of l.d) marks.push({ l, m: x.m, i: x.i, n: x.n }); }
   const bare = draw([...text].filter(c => !/\p{Mn}/u.test(c)).join(''));
   for (const k of marks) { const t = text.slice(0, k.i) + text.slice(k.i + k.n), o = draw(t), dw = w0 - cv.measureText(t).width; k.px = [];
     if (Math.abs(dw) > .4) { const q = draw(t, dw); for (let i = 0; i < o.length; i++) o[i] |= q[i]; } // sans ce signe le mot change de largeur : on compare aussi calé à gauche
-    for (let i = 0; i < o.length; i++) if (full[i] && !o[i] && !bare[i]) k.px.push(i); }
+    for (let i = 0; i < o.length; i++) if (full[i] && !o[i] && !bare[i]) k.px.push(i);
+  }
+  // Un signe retiré peut déplacer ses voisins ou changer la lettre. Un signe est presque toujours une tache d'encre séparée :
+  // on lui donne celle qui disparaît avec lui, la plus proche de l'endroit où il se dessine seul.
+  const comp = new Int32Array(W * H), T = [null]; for (let i = 0; i < comp.length; i++) { if (!full[i] || comp[i]) continue; const n = T.length, px = [i]; comp[i] = n; for (let z = 0; z < px.length; z++) for (const d of [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1]) { const q = px[z] + d; if (full[q] && !comp[q]) { comp[q] = n; px.push(q); } } T.push({ px }); }
+  const milieu = px => [px.reduce((s, i) => s + i % W, 0) / px.length, px.reduce((s, i) => s + (i / W | 0), 0) / px.length], paires = [];
+  const libres = T.map((t, n) => t && { px: t.px, n, c: milieu(t.px) }).filter(t => t && t.px.length > 3 && t.px.length < fs * fs * .16 && t.px.filter(i => bare[i]).length < t.px.length * .7);
+  for (const k of marks) {
+    const g = k.l.d?.filter(x => !x.m).map(x => x.i) || [], q = draw([...text].filter((c, i) => !/\p{Mn}/u.test(c) || i >= k.i && i < k.i + k.n || g.includes(i)).join('')), z = [], part = {}; for (let i = 0; i < q.length; i++) if (q[i] && !bare[i]) z.push(i); for (const i of k.px) part[comp[i]] = (part[comp[i]] || 0) + 1;
+    const m = z.length ? milieu(z) : k.px.length ? milieu(k.px) : null; if (m) for (const t of libres) { const p = (part[t.n] || 0) / t.px.length, d = Math.hypot(m[0] - t.c[0], m[1] - t.c[1]) / fs; if (d < .7 || p > .6) paires.push([p - d * 1.2, k, t]); }
+  }
+  for (const [n, k, t] of paires.sort((x, y) => y[0] - x[0])) if (n > -.6 && !k.ok && !t.ok) { k.ok = t.ok = true; k.px = t.px; }
+  for (const [n, k, t] of paires) if (k.l.stop && !t.ok && n > .1) { t.ok = true; k.px = k.px.concat(t.px); } // un signe d'arrêt peut être fait de plusieurs taches
   // un signe posé sur un autre bouge avec lui : le plus petit ensemble de pixels gagne
   [...marks].sort((x, y) => y.px.length - x.px.length).forEach(k => { for (const i of k.px) own[i] = marks.indexOf(k) + 1; });
   const r = { full, own, marks, W, H, pad, w, by }; if (inks.size > 300) inks.clear(); inks.set(id, r); return r;
@@ -190,11 +205,11 @@ function strokes(node, p, M, ox) { // les deux traits de لا, séparés du haut
   const x0 = Math.max(0, Math.floor(Math.min(...R.map(b => b.left)) - ox) - 2), x1 = Math.min(M.W - 1, Math.ceil(Math.max(...R.map(b => b.right)) - ox)), A = new Set(), B = new Set(); let seen = 0;
   for (let y = 0; y < M.H; y++) { const runs = []; for (let x = x0; x <= x1; x++) { const i = y * M.W + x; if (!M.full[i] || M.own[i]) continue; const q = runs.at(-1); if (q && q.at(-1) === i - 1) q.push(i); else runs.push([i]); }
     if (runs.length > 1) { seen++; runs[0].forEach(i => A.add(i)); runs[1].forEach(i => B.add(i)); } else if (seen > 3) break; }
-  return seen > 3 ? [{ l: p.alif, px: A }, { l: p.lam, px: B }] : [];
+  return seen > 3 ? [{ l: p.alif.dans || p.alif, px: A }, { l: p.lam, px: B }] : [];
 }
 function hit(node, word, letters, x, y, near) { // lettre ou signe dessiné le plus près du pointeur
   const r = new Range(), fs = parseFloat(getComputedStyle(node.parentElement).fontSize); r.selectNodeContents(node); const R = r.getBoundingClientRect(), M = inkMap(node.data, letters, fs);
-  cv.font = `${fs}px "Amiri Quran"`; const f = cv.measureText('ب'), base = R.top + (R.height - f.fontBoundingBoxAscent - f.fontBoundingBoxDescent) / 2 + f.fontBoundingBoxAscent;
+  cv.font = `${fs}px "Hafs"`; const f = cv.measureText('ب'), base = R.top + (R.height - f.fontBoundingBoxAscent - f.fontBoundingBoxDescent) / 2 + f.fontBoundingBoxAscent;
   const ox = R.right - M.pad - M.w, oy = base - M.by, px = Math.round(x - ox), py = Math.round(y - oy), rad = Math.ceil(fs * .24);
   const at = X => { let best = null, bd = 1e9; for (const l of letters) { r.setStart(node, l.i); r.setEnd(node, l.j); for (const b of r.getClientRects()) { if (b.width < 1) continue; const dx = X < b.left ? b.left - X : X > b.right ? X - b.right : 0; if (dx < bd) { bd = dx; best = { l, b }; } } } return best; };
   let bi = -1, bd = rad * rad + 1; for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) { const X = px + i, Y = py + j, d = i * i + j * j; if (d < bd && X >= 0 && Y >= 0 && X < M.W && Y < M.H && M.full[Y * M.W + X]) { bd = d; bi = Y * M.W + X; } }
@@ -206,23 +221,27 @@ function hit(node, word, letters, x, y, near) { // lettre ou signe dessiné le p
   return { l: k ? k.l : g.l, m: k ? k.m : '', box: box[2] < 0 ? null : { x: ox + box[0], y: oy + box[1], w: box[2] - box[0] + 1, h: box[3] - box[1] + 1 } };
 }
 function open(s, a, k, ev, node) {
-  const v = verse(s, a), letters = v.all.filter(l => l.w === k); document.querySelectorAll('.w.sel').forEach(e => e.classList.remove('sel'));
-  let h = null; if (ev && ev.clientX) h = hit(node, v.words[k], letters, ev.clientX, ev.clientY);
-  cur = { s, a, k, l: h?.l || letters.find(l => !l.stop), m: h?.m || '' }; detail(); $('side').classList.add('open'); $('side').scrollTop = 0;
+  const v = verse(s, a), letters = lettres(v, k); document.querySelectorAll('.w.sel').forEach(e => e.classList.remove('sel'));
+  let h = null; if (ev && ev.clientX) h = hit(node, v.aff.t[k], letters, ev.clientX, ev.clientY);
+  cur = { s, a, k, l: h?.l || letters.find(l => !l.stop), m: h?.m || '' }; detail(); $('side').classList.add('open'); $('side').scrollTop = 0; document.body.classList.add('fiche');
+  const e = document.querySelector('.w.sel'), h1 = $('side').getBoundingClientRect().top, r = e?.getBoundingClientRect(); if (r && (r.bottom > h1 - 8 || r.top < 0)) scrollBy({ top: r.bottom > h1 - 8 ? r.bottom - h1 + 24 : r.top - 24, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); // le mot reste visible au-dessus de la fiche
 }
-const tileMark = (c, l) => 'ـ' + (l && spread(l) && TANWIN.includes(c) ? OPEN.find(o => o[0] === c) : c), markIn = (l, c) => (c === '\u06E2' || c === '\u06ED') && spread(l);
+// Signe montré seul, sur un trait d'appui : recopié du mot s'il vient d'un verset, sinon dans le code de la même police
+const tileMark = c => 'ـ' + (c === '\u0622' ? '\u0653' : DE_CLE[c] || c), signe = (l, x, v) => (x.m === '\u0622' ? 'أ' : 'ـ') + v.aff.t[l.w].slice(x.i, x.i + x.n), leSigne = (l, m) => l.d.find(x => x.m === m);
+const segsDe = (v, k) => { const S1 = describe(v.d[4][k], TAGS), T = v.L.filter(l => l.w === k); couper(T, v.aff.t[k], v.words[k], S1).forEach((t, i) => { S1[i].vu = t; S1[i].mq = `⟦${t}⟧`; }); return S1; };
+const marq = t => t.replace(/⟦([^⟧]*)⟧/g, '<bdi lang="ar" class="q">$1</bdi>'); // morceau de verset cité dans une phrase
 // Sens d'un tanwin selon la façon dont il est dessiné
-const tanNote = (l, m) => !TANWIN.includes(m) ? '' : spread(l) ? ' Ses deux traits sont décalés : le « n » n’est pas prononcé clairement, il se cache ou se fond dans la lettre suivante.' : /[ۭۢ]/.test(l.m) ? ' Le petit mîm qui l’accompagne change ce « n » en « m » devant un bâʾ.' : ' Ses deux traits sont l’un au-dessus de l’autre : le « n » se prononce clairement.';
+const tanNote = (l, m) => !TANWIN.includes(m) ? '' : leSigne(l, m)?.dec ? ' Ses deux traits sont décalés : le « n » n’est pas prononcé clairement, il se cache ou se fond dans la lettre suivante.' : leSigne(l, m)?.iq ? ' Il s’écrit ici avec une seule voyelle et un petit mîm : le « n » se change en « m » devant un bâʾ.' : ' Ses deux traits sont l’un au-dessus de l’autre : le « n » se prononce clairement.';
 const cap = t => t[0].toUpperCase() + t.slice(1);
 // Fiche détaillée d'un signe ; les exemples [2:7|mot] deviennent du texte arabe avec leur référence
-const duVerset = (r, t) => { const [s, a] = r.split(':'), W = brut(+s, +a)[0].split(' '), q = t.split(' ').map(sansArret), k = W.findIndex((_, i) => q.every((x, j) => W[i + j] && sansArret(W[i + j]) === x)); return W.slice(k, k + q.length).map(disp).join(' '); }; // toujours recopié du verset, jamais retapé
-const rich = t => esc(t).replace(/\[(\d+:\d+)\|([^\]]+)\]/g, (_, r, w) => `<span class="ex"><bdi lang="ar">${duVerset(r, w)}</bdi> <small>${r}</small></span>`);
+const duVerset = (r, t) => { const [s, a] = r.split(':'), W = brut(+s, +a)[0].split(' '), q = t.split(' ').map(sansArret), k = W.findIndex((_, i) => q.every((x, j) => W[i + j] && sansArret(W[i + j]) === x)); return mots1(+s, +a, k, k + q.length); }; // toujours recopié du verset, jamais retapé
+const rich = t => esc(t).replace(/\[(\d+:\d+)\|([^\]]+)\]/g, (_, r, w) => `<span class="ex"><bdi lang="ar">${esc(duVerset(r, w))}</bdi> <small>${r}</small></span>`);
 const guide = c => GUIDE[c] ? GUIDE[c].s.map(([t, x]) => `<div><dt>${t}</dt><dd>${rich(x)}</dd></div>`).join('') : '';
 const more = c => GUIDE[c] ? `<h4>En savoir plus sur ce signe</h4><dl>${guide(c)}</dl>` : '';
 // Lâm-alif (لا) : les deux lettres se croisent. En haut, le trait de droite est le lâm, celui de gauche l'alif.
 function lamAlif(l, letters) {
   const L = letters.filter(x => !x.stop), i = L.indexOf(l); if (i < 0) return null;
-  for (const j of [i, i - 1, i - 2]) { if (L[j]?.b !== 'ل') continue; const h = L[j + 1]?.b === 'ء' && L[j + 2]?.b === 'ا' ? L[j + 1] : null, x = h ? L[j + 2] : L[j + 1]; if (x && 'اأإآٱ'.includes(x.b[0]) && L.indexOf(x) >= i) return { lam: L[j], alif: x, h, me: l === L[j] ? 'lam' : l === x ? 'alif' : 'h' }; }
+  for (const j of [i, i - 1, i - 2]) { if (L[j]?.b !== 'ل') continue; const h = L[j + 1]?.b === 'ء' && L[j + 2]?.b === 'ا' ? L[j + 1] : null, x = h ? L[j + 2] : L[j + 1]; if (x && 'اأإآٱ'.includes(x.b[0]) && L.indexOf(x) >= i) return { lam: L[j], alif: x, h, me: l === L[j] ? 'lam' : l === x || x.dans === l ? 'alif' : 'h' }; }
   return null;
 }
 const LA_RULE = 'On lit de droite à gauche : le lâm toujours en premier, l’alif ensuite.';
@@ -230,22 +249,22 @@ const laFig = () => `<div class="la">${[['1', 'lâm', 'à droite', 'x1'], ['2', 
 function laPaint() { if (!CSS.highlights || !self.Highlight) return; const H = new Highlight(); document.querySelectorAll('.la i').forEach(e => { const r = new Range(), o = e.className === 'x1' ? 1 : 0; r.setStart(e.firstChild, o); r.setEnd(e.firstChild, o + 1); H.add(r); }); CSS.highlights.set('pale', H); }
 function laHTML(l, letters, L) {
   const p = lamAlif(l, letters); if (!p) return ''; const a = soundOf(p.lam, L), h = p.h && soundOf(p.h, L), b = soundOf(p.alif, L);
-  const what = p.h ? `le lâm (« ${a} »), puis la hamza posée entre les deux${h ? ` (« ${h} »)` : ''}, que l’alif allonge` : p.alif.b !== 'ا' && b ? `le lâm (« ${a} »), puis l’alif, qui porte ici une hamza (« ${b} »)` : p.alif.mute || !/[âà]/.test(a || '') ? `le lâm (« ${a} »). L’alif est écrit, mais il ne se prononce pas ${p.alif.b === 'ا' && !/[۟۠]/.test(p.alif.m) ? 'quand on continue. Si on s’arrête, on l’entend : le « a » devient long' : 'ici'}` : `« ${a} » : le lâm donne « l », et l’alif allonge le « a »`;
+  const what = p.alif.dans ? `le lâm (« ${a} »), puis l’alif, qui porte ici une hamza suivie d’un « â » (« ${h} »)` : p.h ? `le lâm (« ${a} »), puis la hamza posée entre les deux${h ? ` (« ${h} »)` : ''}, que l’alif allonge` : p.alif.b !== 'ا' && b ? `le lâm (« ${a} »), puis l’alif, qui porte ici une hamza (« ${b} »)` : p.alif.mute || !/[âà]/.test(a || '') ? `le lâm (« ${a} »). L’alif est écrit, mais il ne se prononce pas ${p.alif.b === 'ا' && !/[۟۠]/.test(p.alif.m) ? 'quand on continue. Si on s’arrête, on l’entend : le « a » devient long' : 'ici'}` : `« ${a} » : le lâm donne « l », et l’alif allonge le « a »`;
   return `<h4>Lâm-alif : quel trait est quelle lettre ?</h4><p>Regardez le <b>haut</b> des deux traits. ${LA_RULE}</p>${laFig()}<p><b>Dans ce mot :</b> ${what}.</p>`;
 }
 // --- Bulle au passage de la souris ---
 const tip = $('tip'), ring = $('ring'); let tipKey = '';
 function hideTip() { tip.hidden = ring.hidden = true; tipKey = ''; }
-function brief(l, m, L) { // nom et sens en quelques mots
+function brief(l, m, L, v) { // nom et sens en quelques mots
   const names = l.r.filter(r => RULES[r]).map(r => RULES[r]);
   if (l.stop) return [cap(STOPS[l.b][0]), GUIDE[l.b].b, tileMark(l.b), []];
-  if (m) { const M = MARKS[m]; return [`${cap(M[0])} ${M[1]}`, (GUIDE[m]?.b || M[2]) + tanNote(l, m), tileMark(m, l), TANWIN.includes(m) || m === A.MADDA || m === A.SUKUN || m === A.SHADDA || m === A.MEEM_UP || m === A.MEEM_LOW ? l.r.filter(r => RULES[r] && NAMED.test(r)).map(r => RULES[r]) : []]; }
-  const N = LETTERS[l.b] || ['lettre'], s = soundOf(l, L); return [cap(N[0]), GUIDE[l.b] && !l.mute ? GUIDE[l.b].b : s ? `Se lit ici « ${s} ».` : 'S’écrit, mais ne se prononce pas ici.', [A.DAGGER, A.HAMZA_UP].includes(l.b) ? tileMark(l.b) : l.b, names];
+  if (m) { const M = MARKS[m]; return [`${cap(M[0])} ${M[1]}`, (GUIDE[m]?.b || M[2]) + tanNote(l, m), signe(l, leSigne(l, m), v), TANWIN.includes(m) || m === A.MADDA || m === A.SUKUN || m === A.SHADDA || m === A.MEEM_UP || m === A.MEEM_LOW ? l.r.filter(r => RULES[r] && NAMED.test(r)).map(r => RULES[r]) : []]; }
+  const N = LETTERS[l.b] || ['lettre'], s = soundOf(l, L); return [cap(N[0]), GUIDE[l.b] && !l.mute ? GUIDE[l.b].b : s ? `Se lit ici « ${s} ».` : 'S’écrit, mais ne se prononce pas ici.', l.c, names];
 }
 // Encadré « fin du mot »
 function endHTML(v, k) {
   const f = ending(v.all, v.L, k, v.words); if (!f || (f.stop === f.written && (f.last || f.go === f.written) && !/n »/.test(f.gwhy))) return '';
-  const row = (t, s, w) => `<div><dt>${t}</dt><dd><b class="snd">« ${esc(s)} »</b><br>${w}</dd></div>`, st = row(f.last ? 'Si vous vous arrêtez ici (fin du verset)' : 'Si vous vous arrêtez ici', f.stop, f.why), go = f.last ? '' : row(`Si vous continuez avec <bdi lang="ar" class="nx">${esc(disp(f.nx))}</bdi>, sans vous arrêter`, f.join || f.go, f.gwhy);
+  const row = (t, s, w) => `<div><dt>${t}</dt><dd><b class="snd">« ${esc(s)} »</b><br>${w}</dd></div>`, st = row(f.last ? 'Si vous vous arrêtez ici (fin du verset)' : 'Si vous vous arrêtez ici', f.stop, f.why), go = f.last ? '' : row(`Si vous continuez avec <bdi lang="ar" class="nx">${esc(v.aff.t[k + 1])}</bdi>, sans vous arrêter`, f.join || f.go, f.gwhy);
   return `<div class="card fin"><h3>Fin du mot : ce que vous entendez</h3><p>Écrit : « ${esc(f.written)} »</p><dl>${f.last ? st : go + st}</dl>${f.stop !== f.written ? '<p>Pourquoi : en arabe, on ne s’arrête pas sur une voyelle brève ni sur un tanwin. La fin du mot est écrite pour la liaison.</p>' : ''}</div>`;
 }
 const endShort = (v, k, l) => { const f = ending(v.all, v.L, k, v.words); return f && f.e === l && (f.stop !== f.written || (f.go && f.go !== f.written)) ? ` ${f.last ? '' : `En continuant : « ${f.join || f.go} ». `}À l’arrêt : « ${f.stop} ».` : ''; };
@@ -253,9 +272,9 @@ const endShort = (v, k, l) => { const f = ending(v.all, v.L, k, v.words); return
 const endLong = (v, k, l) => { if (!endShort(v, k, l)) return ''; const f = ending(v.all, v.L, k, v.words); return (f.last ? '' : `<b>Si vous continuez : « ${esc(f.join || f.go)} ».</b> ${f.gwhy}<br>`) + `<b>Si vous vous arrêtez : « ${esc(f.stop)} ».</b> ${f.why}`; };
 function hover(e) {
   if (e.pointerType !== 'mouse') return; const big = e.target.closest?.('#big'), w = big ? null : e.target.closest?.('.w'); if (!big && !w) return hideTip();
-  const p = w?.parentElement, s = big ? cur.s : +p.dataset.s, a = big ? cur.a : +p.dataset.a, k = big ? cur.k : +w.dataset.k, v = verse(s, a), node = (big || w).firstChild.firstChild, h = hit(node, v.words[k], v.all.filter(l => l.w === k), e.clientX, e.clientY, true);
+  const p = w?.parentElement, s = big ? cur.s : +p.dataset.s, a = big ? cur.a : +p.dataset.a, k = big ? cur.k : +w.dataset.k, v = verse(s, a), node = (big || w).firstChild.firstChild, h = hit(node, v.aff.t[k], lettres(v, k), e.clientX, e.clientY, true);
   if (!h) return hideTip(); const id = [!!big, s, a, k, h.l.i, h.m].join(); if (id === tipKey) return; tipKey = id;
-  const [t, d, sym, rs] = brief(h.l, h.m, v.L), la = lamAlif(h.l, v.all.filter(l => l.w === k));
+  const [t, d, sym, rs] = brief(h.l, h.m, v.L, v), la = lamAlif(h.l, lettres(v, k));
   tip.innerHTML = `<i lang="ar">${esc(sym)}</i><div><b>${esc(t)}</b><p>${esc(d + endShort(v, k, h.l))}</p>${la && !h.m && la.me !== 'h' ? `<p><b>${la.me === 'lam' ? 'Trait de droite dans لا : il se lit en premier.' : 'Trait de gauche dans لا : il vient après le lâm.'}</b></p>` : ''}${rs.map(r => `<p class="rl"><span class="dot" style="--c:var(--${r[1] || 'line'})"></span><span><b>${r[0]}</b>${r[3] ? `, ${r[3]}` : ''}</span></p>`).join('')}${GUIDE[h.m || h.l.b] || la && !h.m ? '<p class="cl">Cliquez pour l’explication complète</p>' : ''}</div>`;
   tip.hidden = false; const b = h.box || { x: e.clientX, y: e.clientY, w: 1, h: 1 }, T = tip.getBoundingClientRect(), W = document.documentElement.clientWidth;
   tip.style.left = Math.max(8, Math.min(W - T.width - 8, b.x + b.w / 2 - T.width / 2)) + 'px'; tip.style.top = (b.y - T.height - 14 > 4 ? b.y - T.height - 14 : b.y + b.h + 14) + 'px';
@@ -263,16 +282,15 @@ function hover(e) {
 }
 document.addEventListener('pointermove', hover); document.addEventListener('scroll', hideTip, true); document.addEventListener('pointerdown', hideTip); document.documentElement.addEventListener('pointerleave', hideTip);
 function detail() {
-  const { s, a, k } = cur, v = verse(s, a), d = v.d, letters = v.all.filter(l => l.w === k), segs = describe(d[4][k], TAGS), root = segs.map(x => x.t.ROOT).find(Boolean), main = segs.find(x => x.t.stem) || segs[0], vf = main.t.VF && main.kind === 'verb' ? FORMS[main.t.VF] : null;
-  $('vide').hidden = true;
-  $('det').innerHTML = `<div class="big" lang="ar" id="big"><span>${esc(disp(v.words[k]))}</span></div><p class="gloss">${esc(gloss(d, k))}</p><p class="phon" lang="ar-Latn">${esc(d[2][k])}</p>
-<div class="row"><button class="btn" id="w1">Écouter le mot</button><button class="btn s" id="w2">Lentement</button></div><p id="snd" role="status"></p>${endHTML(v, k)}
-<h2>Lettres et signes</h2><div class="tiles">${letters.map((l, i) => `<div class="tile"><button lang="ar" data-i="${i}" data-m="">${esc(l.b === A.DAGGER || l.b === A.HAMZA_UP || l.stop && l.b !== '۞' && l.b !== '۩' ? tileMark(l.b) : l.b)}</button>${[...l.m].filter(c => !markIn(l, c)).map(c => `<button lang="ar" data-i="${i}" data-m="${c}" aria-label="${esc((MARKS[c] || ['signe'])[0])}">${tileMark(c, l)}</button>`).join('')}</div>`).join('')}</div><div id="un" class="card" aria-live="polite"></div>
-<h2>Grammaire</h2>${segs.map(x => `<div class="sg"><i lang="ar">${esc(x.ar)}</i><div><b>${esc(x.name)}</b>${x.d.length ? '<br>' + esc(x.d.join(', ')) : ''}</div></div>`).join('')}
+  const { s, a, k } = cur, v = verse(s, a), d = v.d, letters = lettres(v, k), segs = segsDe(v, k), root = segs.map(x => x.t.ROOT).find(Boolean), main = segs.find(x => x.t.stem) || segs[0], vf = main.t.VF && main.kind === 'verb' ? FORMS[main.t.VF] : null;
+  $('det').innerHTML = `<div><div class="big" lang="ar" id="big"><span>${esc(v.aff.t[k])}</span></div><p class="gloss">${esc(gloss(d, k))}</p><p class="phon" lang="ar-Latn">${esc(d[2][k])}</p>
+<div class="row"><button class="btn" id="w1">Écouter le mot</button><button class="btn s" id="w2">Lentement</button></div><p id="snd" role="status"></p>${endHTML(v, k)}</div>
+<div><h2>Lettres et signes</h2><div class="tiles">${letters.map((l, i) => l.dans ? '' : `<div class="tile"><button lang="ar" data-i="${i}" data-m="">${esc(l.stop && l.b !== '۞' && l.b !== '۩' ? tileMark(l.b) : l.c)}</button>${l.d.filter(x => x.m).map(x => `<button lang="ar" data-i="${i}" data-m="${x.m}" aria-label="${esc((MARKS[x.m] || ['signe'])[0])}">${signe(l, x, v)}</button>`).join('')}</div>`).join('')}</div><div id="un" class="card" aria-live="polite"></div></div>
+<div><h2>Grammaire</h2>${segs.map(x => `<div class="sg"><i lang="ar" class="q">${esc(x.vu)}</i><div><b>${esc(x.name)}</b>${x.d.length ? '<br>' + esc(x.d.join(', ')) : ''}</div></div>`).join('')}
 ${main.t.LEM ? `<div class="sg"><i lang="ar">${esc(main.t.LEM)}</i><div><b>Forme du dictionnaire</b>${vf ? `<br>verbe de forme ${vf[0]}, modèle <span lang="ar">${vf[1]}</span>` : ''}</div></div>` : ''}${root ? `<div class="sg"><i lang="ar">${esc([...root].join(' '))}</i><div><b>Racine</b><br><span id="nocc"></span></div></div><div class="occ" id="occ"></div>` : ''}
-<p class="src">Sourate ${s}, ${a ? `verset ${a}` : 'basmala'}, mot ${k + 1}</p>`;
+<p class="src">Sourate ${s}, ${a ? `verset ${a}` : 'basmala'}, mot ${k + 1}</p></div>`;
   $('w1').onclick = () => playWord(s, a, k, 1); $('w2').onclick = () => playWord(s, a, k, .6);
-  $('big').onclick = e => { const h = hit($('big').firstChild.firstChild, v.words[k], letters, e.clientX, e.clientY); if (h) { cur.l = h.l; cur.m = h.m; one(); } };
+  $('big').onclick = e => { const h = hit($('big').firstChild.firstChild, v.aff.t[k], letters, e.clientX, e.clientY); if (h) { cur.l = h.l; cur.m = h.m; one(); } };
   $('det').querySelector('.tiles').onclick = e => { const b = e.target.closest('button'); if (b) { cur.l = letters[b.dataset.i]; cur.m = b.dataset.m; one(); } };
   document.querySelectorAll(`.vv[data-s="${s}"][data-a="${a}"] .w[data-k="${k}"]`).forEach(e => e.classList.add('sel'));
   bigPaint(); one(); if (root) family(root);
@@ -285,13 +303,13 @@ function one() {
   let h;
   if (l.stop) h = `<h3>${STOPS[l.b][0]} <span lang="ar">${tileMark(l.b)}</span></h3><p>${GUIDE[l.b].b}</p>` + more(l.b);
   else {
-    const ctx = { L, segs: describe(v.d[4][k], TAGS), prevSegs: k ? describe(v.d[4][k - 1], TAGS) : null, word }, fin = endShort(v, k, l), snd = soundOf(l, L), syl = snd ? `« ${snd} »` : 'ne s’entend pas ici';
+    const ctx = { L, segs: segsDe(v, k), prevSegs: k ? segsDe(v, k - 1) : null, word }, fin = endShort(v, k, l), snd = soundOf(l, L), syl = snd ? `« ${snd} »` : 'ne s’entend pas ici';
     if (m) {
-      const M = MARKS[m] || ['signe', '', '', ''], tan = TANWIN.includes(m), rs = l.r.filter(r => tan ? /ikhfa$|iqlab|idghaam_(no_)?ghunnah|izhar$|tanwin/.test(r) : m === A.MADDA ? /^madd/.test(r) : m === A.SUKUN ? /qalq|izhar|leen|ikhfa|iqlab/.test(r) : m === A.SHADDA ? /ghunnah|lam_/.test(r) : m === 'ۜ' ? /sak|sad/.test(r) : m === 'ۢ' || m === 'ۭ' ? /iqlab/.test(r) : false);
-      h = `<h3>${M[0][0].toUpperCase() + M[0].slice(1)} <span lang="ar">${M[1]}</span></h3>${GUIDE[m] ? `<p>${GUIDE[m].b}</p>` : ''}` + dl([['Prononciation', `${GUIDE[m] ? '' : M[2]}${tanNote(l, m)}${VOWELS.includes(m) || m === A.SHADDA ? ` ${fin ? 'Écrit' : 'Ici'} : ${syl}.` : ''}`], ['Ce que vous entendez', endLong(v, k, l)], ['Rôle dans le mot', esc(markRole(l, m, ctx))], ['Tajwid', rules(rs)]]) + more(m);
+      const M = MARKS[m] || ['signe', '', '', ''], tan = TANWIN.includes(m), rs = (m === '\u0622' ? L[l.k + 1].r : l.r).filter(r => m === '\u0622' ? /^madd/.test(r) : tan ? /ikhfa$|iqlab|idghaam_(no_)?ghunnah|izhar$|tanwin/.test(r) : m === A.MADDA ? /^madd/.test(r) : m === A.SUKUN ? /qalq|izhar|leen|ikhfa|iqlab/.test(r) : m === A.SHADDA ? /ghunnah|lam_/.test(r) : m === 'ۜ' ? /sak|sad/.test(r) : m === 'ۢ' || m === 'ۭ' ? /iqlab/.test(r) : false);
+      h = `<h3>${M[0][0].toUpperCase() + M[0].slice(1)} <span lang="ar">${M[1]}</span></h3>${GUIDE[m] ? `<p>${GUIDE[m].b}</p>` : ''}` + dl([['Prononciation', `${GUIDE[m] ? '' : M[2]}${tanNote(l, m)}${VOWELS.includes(m) || m === A.SHADDA ? ` ${fin ? 'Écrit' : 'Ici'} : ${syl}.` : ''}`], ['Ce que vous entendez', endLong(v, k, l)], ['Rôle dans le mot', marq(esc(markRole(l, m, ctx)))], ['Tajwid', rules(rs)]]) + more(m);
     } else {
       const N = LETTERS[l.b] || ['lettre', '', '', ''];
-      h = `<h3>${N[0][0].toUpperCase() + N[0].slice(1)} <span lang="ar">${l.b === A.DAGGER ? tileMark(l.b) : l.b}</span></h3>${GUIDE[l.b] ? `<p>${GUIDE[l.b].b}</p>` : ''}` + dl([['Prononciation', `${GUIDE[l.b] ? '' : N[3] + ' '}${fin ? 'Écrit' : 'Ici'} : ${syl}.`], ['Ce que vous entendez', endLong(v, k, l)], ['D’où sort le son', N[2] && N[2][0].toUpperCase() + N[2].slice(1) + '.'], ['Rôle dans le mot', esc(letterRole(l, ctx))], ['Tajwid', rules(l.r) + (l.from ? rules([l.from]).replace('. ', '. La lettre précédente se fond dans celle-ci. ') : '')]]) + laHTML(l, letters, L) + more(l.b);
+      h = `<h3>${N[0][0].toUpperCase() + N[0].slice(1)} <span lang="ar" class="q">${esc(l.c)}</span></h3>${GUIDE[l.b] ? `<p>${GUIDE[l.b].b}</p>` : ''}` + dl([['Prononciation', `${GUIDE[l.b] ? '' : N[3] + ' '}${fin ? 'Écrit' : 'Ici'} : ${syl}.`], ['Ce que vous entendez', endLong(v, k, l)], ['D’où sort le son', N[2] && N[2][0].toUpperCase() + N[2].slice(1) + '.'], ['Rôle dans le mot', marq(esc(letterRole(l, ctx)))], ['Tajwid', rules(l.r) + (l.from ? rules([l.from]).replace('. ', '. La lettre précédente se fond dans celle-ci. ') : '')]]) + laHTML(l, letters, L) + more(l.b);
     }
     const t = l.b === A.DAGGER || 'ۥۦ'.includes(l.b) || l.mute || l.inl ? '' : l.b.replace('ٔ', 'ء') + [...l.m].filter(c => VOWELS.includes(c) || c === A.SHADDA).join('') + (L[l.k + 1]?.long && L[l.k + 1].w === k ? { 'ٰ': 'ا', 'ى': vowel(l) === A.KASRA ? 'ي' : 'ا' }[L[l.k + 1].b] || L[l.k + 1].b : '');
     if (t && arVoice && !/[ۥۦ]/.test(t)) h += `<div><button class="btn s" id="syl">Écouter la syllabe (voix de synthèse)</button></div>`;
@@ -305,7 +323,7 @@ function family(root) {
   if (!roots) { roots = new Map(); const R = TAGS.map(t => /ROOT:([^|]+)/.exec(t)?.[1]); S.forEach((x, s) => x[4].forEach((d, a) => d[4].forEach((m, k) => { for (let i = 1; i < m.length; i += 2) { const r = R[m[i]]; if (r) { let o = roots.get(r); if (!o) roots.set(r, o = []); o.push([s + 1, a + 1, k]); } } }))); }
   const o = roots.get(root), n = Math.min(8, o.length), st = o.length / n;
   $('nocc').textContent = o.length === 1 ? 'Présente une seule fois dans le Coran' : `Présente ${o.length.toLocaleString('fr-FR')} fois dans le Coran`;
-  if (o.length > 1) $('occ').innerHTML = Array.from({ length: n }, (_, i) => o[Math.floor(i * st)]).map(([s, a, k]) => `<button data-s="${s}" data-a="${a}" data-k="${k}">${s}:${a} <span lang="ar" style="font-family:'Amiri Quran'">${esc(disp(S[s - 1][4][a - 1][0].split(' ')[k]))}</span></button>`).join('');
+  if (o.length > 1) $('occ').innerHTML = Array.from({ length: n }, (_, i) => o[Math.floor(i * st)]).map(([s, a, k]) => `<button data-s="${s}" data-a="${a}" data-k="${k}">${s}:${a} <span lang="ar" class="q">${esc(affiche(S[s - 1][4][a - 1]).t[k])}</span></button>`).join('');
   $('occ').onclick = e => { const b = e.target.closest('button'); if (b) { show(+b.dataset.s, +b.dataset.a); open(+b.dataset.s, +b.dataset.a, +b.dataset.k); } };
 }
 
@@ -318,7 +336,8 @@ $('texte').onclick = e => {
 };
 $('texte').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('w')) { e.preventDefault(); const p = e.target.parentElement; open(+p.dataset.s, +p.dataset.a, +e.target.dataset.k); } };
 $('nav').onclick = e => e.target.dataset.go && show(+e.target.dataset.go);
-$('ferme').onclick = () => $('side').classList.remove('open');
+const fermer = () => { $('side').classList.remove('open'); document.body.classList.remove('fiche'); document.querySelectorAll('.w.sel').forEach(e => e.classList.remove('sel')); };
+$('ferme').onclick = fermer; document.addEventListener('keydown', e => { if (e.key === 'Escape' && !N.on && !document.querySelector('dialog[open]')) fermer(); });
 $('sourate').innerHTML = S.map((x, i) => `<option value="${i + 1}">${i + 1}. ${esc(x[1])} (${esc(x[2])})</option>`).join('');
 $('sourate').onchange = e => show(+e.target.value);
 $('verset').onchange = e => { const a = Math.max(1, Math.min(S[pref.s - 1][4].length, +e.target.value || 1)); stop(); mark(a, true); };
@@ -340,9 +359,9 @@ const arTxt = t => esc(t).replace(/[\u0621-\u065F\u0670-\u06ED\u08F0-\u08F2]+(?:
 function sansArret(w) { return w.replace(/[ۖ-ۛ۞۩ۭۢ]/g, '').normalize('NFC'); } // pour comparer seulement, jamais affiché
 function exemple(e) { // mots du verset, avec leurs couleurs de tajwid
   const [r, t, l, n] = e.split('|'), [s, a] = r.split(':').map(Number), W = verse(s, a).words.map(sansArret), q = t.split(' ').map(sansArret), k = W.findIndex((_, i) => q.every((x, j) => W[i + j] === x));
-  return `<li><button class="ecoute" data-ex="${s},${a},${k},${k + q.length - 1}" aria-label="Écouter ${esc(l)}"><span lang="ar" dir="rtl">${verse(s, a).words.slice(k, k + q.length).map(w => `<span>${esc(disp(w))}</span>`).join(' ')}</span></button><div><b class="snd">${esc(l)}</b>${n ? `<br>${arTxt(n)}` : ''}<br><button class="lien" data-va="${s},${a},${k}">Voir le verset ${r}</button></div></li>`;
+  return `<li><button class="ecoute" data-ex="${s},${a},${k},${k + q.length - 1}" aria-label="Écouter ${esc(l)}"><span lang="ar" dir="rtl">${verse(s, a).aff.t.slice(k, k + q.length).map((w, i) => `<span>${esc(w)}</span>${i + 1 < q.length ? verse(s, a).aff.s[k + i] : ''}`).join('')}</span></button><div><b class="snd">${esc(l)}</b>${n ? `<br>${arTxt(n)}` : ''}<br><button class="lien" data-va="${s},${a},${k}">Voir le verset ${r}</button></div></li>`;
 }
-const cas = k => k ? `<table><tbody>${k.map(([a, d, x, n, g]) => `<tr><th scope="row"><bdi lang="ar">${/^\p{Mn}/u.test(a) ? a.split(' ').map(m => tileMark(m)).join(' ') : a}</bdi>${d ? `<small>${d}</small>` : ''}</th><td${g ? ` style="border-color:var(--${g})"` : ''}>${x}${n ? `<small>Nom : <b>${n}</b></small>` : ''}</td></tr>`).join('')}</tbody></table>` : '';
+const cas = k => k ? `<table><tbody>${k.map(([a, d, x, n, g]) => `<tr><th scope="row"><bdi lang="ar"${/^\p{Mn}/u.test(a) ? ' class="q"' : ''}>${/^\p{Mn}/u.test(a) ? a.split(' ').map(m => tileMark(m)).join(' ') : a}</bdi>${d ? `<small>${d}</small>` : ''}</th><td${g ? ` style="border-color:var(--${g})"` : ''}>${x}${n ? `<small>Nom : <b>${n}</b></small>` : ''}</td></tr>`).join('')}</tbody></table>` : '';
 let vue = 'lire';
 const regle = x => { const [n, ...d] = x.split(' :: '); return d.length ? `<b>${arTxt(n)}.</b> ${arTxt(d.join(''))}` : arTxt(x); };
 const nom = z => { const [n, ar, d] = z.split('|'); return `<p class="nom">Nom de la règle : <b>${esc(n)}</b> <bdi lang="ar">${ar}</bdi> <span>(${esc(d)})</span></p>`; };
@@ -354,7 +373,7 @@ function pageCours() {
 function pageSubtil() {
   const symb = [...Object.keys(MARKS).filter(c => !'ًٌٍَُِْۭ'.includes(c)), 'ٰ', 'ۥ', 'ۦ', 'ٱ', 'ة', 'ى', 'ء'];
   $('page').innerHTML = `<h1>Subtilités</h1><p class="intro">Tout ce qui sort de l’ordinaire : signes rares, mots uniques, exceptions. Les voyelles de base et le tanwin n’y sont pas.</p><label class="cher">Chercher<input id="cher" type="search" placeholder="hamza, arrêt, 18:63…"></label><nav aria-label="Rubriques"><button data-aller="sub-s">Les symboles</button>${SUBTIL.map(([t], i) => `<button data-aller="sub${i}">${arTxt(t)}</button>`).join('')}</nav>
-<section id="sub-s" class="rub"><h2>Les symboles</h2><p class="intro">Cliquez sur un symbole pour l’explication complète.</p><div class="symb">${[...symb, ...Object.keys(STOPS)].map(sym).join('')}</div></section>${SUBTIL.map(([t, xs], i) => `<section class="rub" id="sub${i}"><h2>${arTxt(t)}</h2><div class="cartes">${xs.map(([n, d, e, z]) => `<article class="card"><h3>${arTxt(n)}</h3>${z ? `<p class="nom">Nom : <b>${arTxt(z)}</b></p>` : ''}<p>${arTxt(d)}</p>${e.length ? `<ul class="exs">${e.map(exemple).join('')}</ul>` : ''}</article>`).join('')}</div></section>`).join('')}<p id="rien" hidden>Aucun résultat. Essayez un autre mot.</p><p class="src">Lecture de Hafs d’après ʿÂṣim. Quand plusieurs lectures sont admises, elles sont indiquées. Page non relue par un enseignant.</p>`;
+<section id="sub-s" class="rub"><h2>Les symboles</h2><p class="intro">Cliquez sur un symbole pour l’explication complète.</p><div class="symb">${[...symb, ...Object.keys(STOPS)].filter(c => !'ۣۙ'.includes(c)).map(sym).join('')}</div></section>${SUBTIL.map(([t, xs], i) => `<section class="rub" id="sub${i}"><h2>${arTxt(t)}</h2><div class="cartes">${xs.map(([n, d, e, z]) => `<article class="card"><h3>${arTxt(n)}</h3>${z ? `<p class="nom">Nom : <b>${arTxt(z)}</b></p>` : ''}<p>${arTxt(d)}</p>${e.length ? `<ul class="exs">${e.map(exemple).join('')}</ul>` : ''}</article>`).join('')}</div></section>`).join('')}<p id="rien" hidden>Aucun résultat. Essayez un autre mot.</p><p class="src">Lecture de Hafs d’après ʿÂṣim. Quand plusieurs lectures sont admises, elles sont indiquées. Page non relue par un enseignant.</p>`;
   const nu = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064B-\u0670\u06D6-\u06ED\u08F0-\u08F2ʿʾ’']/g, '').replace(/ٱ/g, 'ا');
   $('cher').oninput = e => { const q = nu(e.target.value.trim()); let n = 0; $('page').querySelectorAll('.rub').forEach(r => { let m = 0; const all = nu(r.querySelector('h2').textContent).includes(q); r.querySelectorAll('article,details').forEach(x => { x.hidden = !all && !nu(x.textContent).includes(q); if (!x.hidden) m++; }); r.hidden = !m; n += m; }); $('rien').hidden = n > 0; };
 }

@@ -88,7 +88,15 @@ const GUIDE = {
     ['Pourquoi elle existe', 'Une voyelle longue s’étire quand elle est suivie d’une hamza ou d’une lettre sans voyelle. Le signe prévient le lecteur à l’avance.'],
     ['Combien de temps', 'Devant une hamza, 4 ou 5 temps : [110:1|جَآءَ]. Devant une lettre doublée ou sans voyelle, 6 temps : [1:7|ٱلضَّآلِّينَ].'],
     ['Au début des sourates', 'Sur les lettres isolées, elle demande 6 temps : [2:1|الٓمٓ] se lit « alif lââm mîîm ».'],
-    ['À ne pas confondre', 'En arabe courant, آ est une hamza suivie d’un « â ». Dans le Coran, ce son s’écrit ءَا, et la madda indique seulement une durée.']] },
+    ['À ne pas confondre', 'En arabe courant, آ est une hamza suivie d’un « â ». Dans ce mushaf, une vague posée sur un alif qui porte une hamza (أٓ) a ce même sens : on lit « ʾâ », 2 temps. C’est le cas de [2:4|وَبِٱلْءَاخِرَةِ].']] },
+  '\u0622': { b: 'Une hamza suivie d’un « â » : on lit « ʾâ », 2 temps.', s: [
+    ['Ce que la vague veut dire ici', 'Après la hamza, il y a un deuxième alif qui n’est pas écrit. La vague le remplace.'],
+    ['À ne pas confondre', 'Sur les autres lettres, la vague (madda) demande une prolongation plus longue, de 4 à 6 temps. Ici, ce sont seulement 2 temps.'],
+    ['Exemple', '[2:4|وَبِٱلْءَاخِرَةِ] [2:34|لِءَادَمَ]']] },
+  '\u06E4': { b: 'Un trait au-dessus du mot : il montre pourquoi on se prosterne dans ce verset. Il ne change pas la lecture.', s: [
+    ['Où on le trouve', 'Seulement dans les versets de prosternation, sur le mot ou les mots qui en parlent.'],
+    ['Avec quel autre signe', 'Le signe ۩, plus loin, indique l’endroit où l’on se prosterne.'],
+    ['Exemple', '[96:19|وَٱسْجُدْ] [13:15|يَسْجُدُ]']] },
   'ٔ': { b: 'Une hamza : un petit coup sec au fond de la gorge.', s: [
     ['Pourquoi elle est en petit', 'Dans l’écriture d’origine, cette hamza n’avait pas de lettre à elle. On l’a donc ajoutée au-dessus d’une lettre ou de la ligne, sans modifier le mot.'],
     ['Comment la lire', 'Exactement comme ء, avec la voyelle qu’elle porte.'], ['Exemple', '[2:48|شَيْـًۭٔا]']] },

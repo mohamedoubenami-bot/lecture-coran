@@ -34,7 +34,9 @@ const unVerset = async (s, a) => { if (brut(s, a)[5] === null) await recevoir(`v
 const HORS = 'Impossible de recevoir le texte du Coran. Vérifiez la connexion à internet, puis réessayez.';
 // Contrôle à chaque ouverture : ce qui est affiché doit être, caractère par caractère, ce qui a été reçu. Sinon, le texte reçu est montré seul.
 const montre = e => { const c = e.cloneNode(true); c.querySelectorAll('small').forEach(x => x.remove()); return c.textContent; };
-function controler(e, s, a) { const d = brut(s, a), t = a ? d[5] : d[5].slice(0, d[5].length - affiche(d).f.length); if (montre(e) === t) return true; e.className = 'ar'; e.textContent = t; return false; }
+// Texte reçu, lu sans passer par le découpage ; verset 0 : la basmala de 1:1, sans son numéro
+const recuDe = (s, a) => { const d = brut(s, a); return a || d.brut ? d[5] : d[5].replace(/[ \u00a0][٠-٩]+$/, ''); };
+function controler(e, s, a) { const t = recuDe(s, a); if (montre(e) === t) return true; e.className = 'ar'; e.textContent = t; return false; }
 
 const cache = new Map(), PRECIS = { '12:11': ['\u06EC', '\u06EB'], '52:37': ['\u06DC', '\u06E3'] }; // deux signes au même dessin mais au sens différent
 function verse(s, a) { // mots et lettres du texte affiché
@@ -303,12 +305,16 @@ function hover(e) {
   if (!h) return hideTip(); const id = [!!big, s, a, k, h.l.i, h.m].join(); if (id === tipKey) return; tipKey = id;
   const [t, d, sym, rs] = brief(h.l, h.m, v.L, v), la = lamAlif(h.l, lettres(v, k));
   tip.innerHTML = `<i lang="ar">${esc(sym)}</i><div><b>${esc(t)}</b><p>${esc(d)}</p>${la && !h.m && la.me !== 'h' ? `<p><b>${la.me === 'lam' ? 'Trait de droite dans لا : il se lit en premier.' : 'Trait de gauche dans لا : il vient après le lâm.'}</b></p>` : ''}${rs.map(r => `<p class="rl"><span class="dot" style="--c:var(--${r[1] || 'line'})"></span><span><b>${r[0]}</b>${r[3] ? `, ${r[3]}` : ''}</span></p>`).join('')}${GUIDE[h.m || h.l.b] || la && !h.m ? '<p class="cl">Cliquez pour l’explication complète</p>' : ''}</div>`;
+  if (!entier(v) || !duMot(tip.querySelector('i').textContent, v.aff.t[k])) return hideTip();
   tip.hidden = false; const b = h.box || { x: e.clientX, y: e.clientY, w: 1, h: 1 }, T = tip.getBoundingClientRect(), W = document.documentElement.clientWidth;
   tip.style.left = Math.max(8, Math.min(W - T.width - 8, b.x + b.w / 2 - T.width / 2)) + 'px'; tip.style.top = (b.y - T.height - 14 > 4 ? b.y - T.height - 14 : b.y + b.h + 14) + 'px';
   ring.hidden = !h.box; ring.style.cssText = `left:${b.x - 4}px;top:${b.y - 4}px;width:${b.w + 8}px;height:${b.h + 8}px`;
 }
 document.addEventListener('pointermove', hover); document.addEventListener('scroll', hideTip, true); document.addEventListener('pointerdown', hideTip); document.documentElement.addEventListener('pointerleave', hideTip);
 // Grammaire : étiquettes du Quranic Arabic Corpus, traduites une à une, posées sur le morceau du mot affiché
+// Contrôle de la fiche et de la bulle : le découpage redonne le verset reçu, et chaque lettre montrée est dans le mot (ـ et أ servent d'appui aux signes)
+const entier = v => v.aff.t.map((t, i) => t + v.aff.s[i]).join('') + v.aff.f === v.d[5], duMot = (t, mot) => [...t].every(c => c === 'ـ' || c === 'أ' || mot.includes(c));
+function ficheFidele(v, k) { const mot = v.aff.t[k], D = $('det'), txt = q => [...D.querySelectorAll(q)].map(e => e.textContent); return entier(v) && $('big').textContent === mot && txt('.tiles button').every(t => duMot(t, mot)) && txt('.sg .q').every(t => mot.includes(t)); }
 const segsDe = (v, k) => { const g = v.d[4][k], S1 = describe(g, TAGS); S1.forEach((x, i) => x.vu = v.aff.t[k].slice(g[2 * i], g[2 * i + 2])); return S1; };
 function detail() {
   const { s, a, k } = cur, v = verse(s, a), d = v.d, letters = lettres(v, k), segs = segsDe(v, k), root = segs.map(x => x.t.ROOT).find(Boolean), lem = (segs.find(x => x.t.stem) || segs[0]).t.LEM;
@@ -318,13 +324,16 @@ function detail() {
 <div><h2>Grammaire</h2>${segs.map(x => `<div class="sg"><i lang="ar" class="q">${esc(x.vu)}</i><div><b>${esc(x.name)}</b>${x.d.length ? '<br>' + esc(x.d.join(', ')) : ''}</div></div>`).join('')}
 ${lem ? `<div class="sg"><i lang="ar">${esc(lem)}</i><div><b>Forme du dictionnaire</b></div></div>` : ''}${root ? `<div class="sg"><i lang="ar">${esc([...root].join(' '))}</i><div><b>Racine</b></div></div>` : ''}<p class="src">Source : <a href="https://corpus.quran.com/wordmorphology.jsp?location=(${s}:${a || 1}:${k + 1})">Quranic Arabic Corpus</a>, traduit en français.</p>
 <p class="src">Sourate ${s}, ${a ? `verset ${a}` : 'basmala'}, mot ${k + 1}</p></div>`;
+  if (!ficheFidele(v, k)) return ficheBrute(s, a);
   $('w1').onclick = () => playWord(s, a, k, 1); $('w2').onclick = () => playWord(s, a, k, .6);
   $('big').onclick = e => { const h = hit($('big').firstChild.firstChild, v.aff.t[k], letters, e.clientX, e.clientY); if (h) { cur.l = h.l; cur.m = h.m; one(); } };
   $('det').querySelector('.tiles').onclick = e => { const b = e.target.closest('button'); if (b) { cur.l = letters[b.dataset.i]; cur.m = b.dataset.m; one(); } };
   document.querySelectorAll(`.vv[data-s="${s}"][data-a="${a}"] .w[data-k="${k}"]`).forEach(e => e.classList.add('sel'));
   bigPaint(); one();
 }
+function ficheBrute(s, a) { bigPaint(); $('det').innerHTML = '<div><p class="ar" lang="ar"></p><p class="src">Le détail de ce mot ne correspond pas au texte reçu. Il n’est pas affiché : voici le texte reçu.</p></div>'; $('det').querySelector('.ar').textContent = recuDe(s, a); }
 function bigPaint() { for (const [g, r] of bigR) HL[g].delete(r); bigR = []; if (!pref.tj || !$('big')) return; const v = verse(cur.s, cur.a), n = $('big').firstChild.firstChild; if (!HL.mu) return paint(n, v.all.filter(l => l.w === cur.k)); for (const l of v.all) if (l.w === cur.k && !l.stop) { const g = colorOf(l); if (g) { const r = new Range(); r.setStart(n, l.i); r.setEnd(n, l.j); HL[g].add(r); bigR.push([g, r]); } } }
+const oneFidele = (v, k) => { const q = $('un').querySelector('h3 .q'); if (!q || duMot(q.textContent, v.aff.t[k])) return true; ficheBrute(cur.s, cur.a); return false; };
 function one() {
   const { s, a, k, l, m } = cur, v = verse(s, a), L = v.L, letters = v.all.filter(x => x.w === k), i = letters.indexOf(l);
   $('det').querySelectorAll('.tiles button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i && b.dataset.m === m));
@@ -339,9 +348,9 @@ function one() {
       const N = LETTERS[l.b] || ['lettre', '', '', ''];
       h = `<h3>${N[0][0].toUpperCase() + N[0].slice(1)} <span lang="ar" class="q">${esc(l.c)}</span></h3>${GUIDE[l.b] ? `<p>${GUIDE[l.b].b}</p>` : ''}` + dl([['Prononciation', GUIDE[l.b] ? '' : N[3]], ['D’où sort le son', N[2] && N[2][0].toUpperCase() + N[2].slice(1) + '.'], ['Tajwid', rules(l.r)]]) + laHTML(l, letters, L) + more(l.b);
     }
-    $('un').innerHTML = h; remplir($('un')); laPaint(); return;
+    $('un').innerHTML = h; if (!oneFidele(v, k)) return; remplir($('un')); laPaint(); return;
   }
-  $('un').innerHTML = h; remplir($('un'));
+  $('un').innerHTML = h; oneFidele(v, k); remplir($('un'));
 }
 // --- Événements ---
 $('texte').onclick = e => {

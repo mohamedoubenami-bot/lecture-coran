@@ -167,7 +167,8 @@ function vPage() {
   const [p, G] = N.pp[N.i], dans = (s, a) => G.some(b => s === b[0] && a >= b[1] && a <= b[2]), debut = s => G.some(b => b[0] === s && b[1] === 1), LG = lignes(p), t0 = LG.filter(Array.isArray).flat().find(([s, a]) => dans(s, a))[0], der = G.at(-1);
   cadre(`${nomS(t0)}, page ${p}`, `<div class="nz pm" id="nz" tabindex="-1"><div class="pmi" lang="ar" dir="rtl">${LG.map(l => l.nom ? `<div class="pl0 cn${debut(l.nom) ? '' : ' off'}"><span>سُورَةُ ${esc(S[l.nom - 1][0])}</span></div>` : l.bas ? `<div class="pl0 cc${debut(l.bas) ? '' : ' off'}"><span>${BAS(l.bas)}</span></div>` : `<div class="pl0 l">${l.map(([s, a, k], i) => { const x = affiche(brut(s, a)), suite = i && k && !x.s[k - 1]; return `${suite ? '' : `<span${dans(s, a) ? '' : ' class="off"'}>`}${esc(x.t[k] || '')}${k === x.t.length - 1 ? numero(x.f) : ''}${i < l.length - 1 && k < x.t.length - 1 && !x.s[k] ? '' : '</span>'}`; }).join('')}</div>`).join('')}</div></div>`,
     `<button data-q="av">${N.i < N.pp.length - 1 ? 'Page suivante' : apres()}</button><span>${G[0][0] === 1 && nuit.fat && N.i === 0 ? 'Ensuite : ' + titreP() : `Jusqu’${G.length > 1 ? `à ${nomS(der[0])}, verset ${der[2]}` : `au verset ${der[2]}`}`}</span><button data-q="re"${N.i || N.k ? '' : ' disabled'}>Page précédente</button>`);
-  { const W = LG.filter(Array.isArray).flat(), nu = t => t.replace(/\s/g, ''), lu = nu([...X.querySelectorAll('.pl0.l')].map(e => e.textContent).join('')), rc = nu([...new Set(W.map(w => w[0] + ':' + w[1]))].map(r => { const [s, a] = r.split(':'); return brut(+s, +a)[5]; }).join('')); if (!rc.includes(lu)) X.querySelector('.pmi').innerHTML = `<div class="pl0 l"><span>${esc([...new Set(W.map(w => w[0] + ':' + w[1]))].map(r => brut(...r.split(':').map(Number))[5]).join(' '))}</span></div>`; }
+  { const W = LG.filter(Array.isArray).flat(), nu = t => t.replace(/\s/g, ''), lu = nu([...X.querySelectorAll('.pl0.l')].map(e => e.textContent).join('')), rc = nu([...new Set(W.map(w => w[0] + ':' + w[1]))].map(r => { const [s, a] = r.split(':'); return brut(+s, +a)[5]; }).join('')); if (rc !== lu) { const vu = new Set(); [...X.querySelector('.pmi').children].forEach((e, i) => { if (!Array.isArray(LG[i])) return; e.innerHTML = '<span></span>'; e.firstChild.textContent = LG[i].map(w => w[0] + ':' + w[1]).filter(r => !vu.has(r) && vu.add(r)).map(r => recuDe(...r.split(':').map(Number))).join(' '); if (!e.textContent) e.hidden = true; }); }
+    X.querySelectorAll('.pl0.cc:not(.l) > span').forEach(e => { if (e.textContent !== recuDe(1, 0)) e.textContent = recuDe(1, 0); }); }
   N.quand = performance.now(); N.bout = N.i === N.pp.length - 1; if (N.bout) [...X.querySelectorAll('.pl0.l')].filter(l => l.querySelector(':scope > span:not(.off)')).at(-1)?.classList.add('gf');
   calePage(); if (nuit.barre) { const M = N.pp.map(([q, H]) => MU.pages[q - 1].flatMap(l => l[1]).filter(([x, y]) => H.some(b => x === b[0] && y >= b[1] && y <= b[2]))), T = M.slice(N.i).flat(); reste(T.length, new Set(T.map(x => x[0] + ':' + x[1])).size, M.flat().length); }
 }
@@ -183,9 +184,10 @@ function calePage() { // la ligne la plus longue remplit la largeur ; 15 lignes 
 // Toute la nuit se suit dans un seul texte ; un gros trait marque la fin de chaque passage et arrête le défilement
 function vDefile(bout) {
   N.mk = nuit.prog.map((_, k) => blocs(k).reduce((n, b) => n + mots(...b), 0)); N.om = null;
-  cadre(titreP(), `<div class="nz df" id="nz" tabindex="-1"><div class="dfi" lang="ar" dir="rtl">${nuit.prog.map((_, k) => `<section>${blocs(k).map((b, i) => `${i || b[1] === 1 ? `<p class="cn"><span>سُورَةُ ${esc(S[b[0] - 1][0])}</span></p>` : ''}${b[1] === 1 && b[0] !== 1 && b[0] !== 9 ? `<p>${BASV(b[0])}</p>` : ''}<p class="vs">${Array.from({ length: b[2] - b[1] + 1 }, (_, j) => motsV(b[0], b[1] + j)).join(' ')}</p>`).join('')}</section><div class="trt" role="separator"></div>`).join('')}</div></div><div class="v1" aria-hidden="true"></div><div class="v2" aria-hidden="true"></div>`, '');
+  cadre(titreP(), `<div class="nz df" id="nz" tabindex="-1"><div class="dfi" lang="ar" dir="rtl">${nuit.prog.map((_, k) => `<section>${blocs(k).map((b, i) => `${i || b[1] === 1 ? `<p class="cn"><span>سُورَةُ ${esc(S[b[0] - 1][0])}</span></p>` : ''}${b[1] === 1 && b[0] !== 1 && b[0] !== 9 ? `<p class="bs">${BASV(b[0])}</p>` : ''}<p class="vs">${Array.from({ length: b[2] - b[1] + 1 }, (_, j) => motsV(b[0], b[1] + j)).join(' ')}</p>`).join('')}</section><div class="trt" role="separator"></div>`).join('')}</div></div><div class="v1" aria-hidden="true"></div><div class="v2" aria-hidden="true"></div>`, '');
   // même contrôle qu'en Lecture : chaque passage affiché = texte reçu, sinon le texte reçu est montré seul
   X.querySelectorAll('section').forEach((x, k) => { const P = [...x.querySelectorAll('p.vs')]; blocs(k).forEach((b, i) => { const t = S[b[0] - 1][4].slice(b[1] - 1, b[2]).map(d => d[5]).join(' '); if (montre(P[i]) !== t) P[i].textContent = t; }); });
+  X.querySelectorAll('p.bs').forEach(e => { if (montre(e) !== recuDe(1, 0)) e.textContent = recuDe(1, 0); });
   barreD(); caleDefile(bout ? { s: N.k } : { d: N.k });
   $('nz').onscroll = () => { suivreD(); clearTimeout(N.sc); N.sc = setTimeout(() => { if (N.on && !N.go && !N.fini && N.ecran === 'defile') pose(); }, 3000); if (performance.now() - (N.tr0 || 0) > 300) { N.tr0 = performance.now(); resteD(); } };
   N.att = 4000; if (nuit.auto && !bout) demarre(); else arret();
@@ -234,8 +236,11 @@ function pas() { // surveillance légère : ne touche pas à l'affichage du text
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) figer(); });
 // 3. un verset à la fois
-function parts(s, a) { // découpe un verset long en morceaux qui tiennent à l'écran, si possible après un signe d'arrêt
-  const w = affiche(brut(a ? s : 1, a)).t, z = $('nz'), m = z.firstChild, H = z.clientHeight - 40, out = [], html = (i, j) => a ? motsV(s, a, i, j) : motsV(1, 0, i, j, false), tient = (i, j) => { m.innerHTML = html(i, j); return m.offsetHeight <= H; };
+function parts(s, a) { const P = tranches(affiche(brut(a ? s : 1, a)).t, (i, j) => a ? motsV(s, a, i, j) : motsV(1, 0, i, j, false)), z = document.createElement('div'); z.innerHTML = P.join('');
+  if (montre(z) === recuDe(s, a)) return P; const w = recuDe(s, a).split(' '); // écart : le texte reçu seul, coupé aux espaces
+  return tranches(w, (i, j) => esc(w.slice(i, j).join(' ') + (j < w.length ? ' ' : ''))); }
+function tranches(w, html) { // découpe un verset long en morceaux qui tiennent à l'écran, si possible après un signe d'arrêt
+  const z = $('nz'), m = z.firstChild, H = z.clientHeight - 40, out = [], tient = (i, j) => { m.innerHTML = html(i, j); return m.offsetHeight <= H; };
   for (let i = 0; i < w.length;) { let j = w.length; if (!tient(i, j)) { let lo = i + 1, hi = j; while (lo < hi) { const c = (lo + hi + 1) >> 1; tient(i, c) ? lo = c : hi = c - 1; } j = lo; for (let x = j; x > i + (j - i) * .5; x--) if (/[ۖۗۚۘ]/.test(w[x - 1])) { j = x; break; } } out.push(html(i, j)); i = j; }
   return out;
 }

@@ -3,8 +3,12 @@
 set -e
 cd /home/user/app; python3 -I src/api_test.py; python3 -I src/tajwid_pose.py > /dev/null; node src/donnees.js; python3 src/build.py
 node src/cours_test.js; node src/coherence_test.js; node src/aff_test.js
-node src/texte_test.cjs > /tmp/p1 & A=$!; (set -e; node src/source_test.cjs; node src/masque_test.cjs) > /tmp/p2 & B=$!; node src/reseau_test.cjs > /tmp/p3 & C=$!
-K=0; wait $A || K=1; wait $B || K=1; wait $C || K=1; cat /tmp/p1 /tmp/p2 /tmp/p3; [ $K = 0 ]
+# en trois temps : trop d'essais lourds ensemble font expirer les attentes
+node src/texte_test.cjs
+deux() { K=0; "$1" > /tmp/p1 & A=$!; "$2" > /tmp/p2 & B=$!; wait $A || K=1; wait $B || K=1; cat /tmp/p1 /tmp/p2; [ $K = 0 ]; }
+a1() { node src/source_test.cjs && node src/masque_test.cjs; }; a2() { node src/reseau_test.cjs; }; a3() { node src/altere_test.cjs; }; a4() { node src/fiche_test.cjs; }
+deux a1 a2
+deux a3 a4
 P=/mnt/project-files/application-coran; G=/home/user/lecture-coran; mkdir -p $P/code/build
 cp dist/lecture-du-coran.html $P/; cp src/* $P/code/src/; cp src/* $G/src/; cp build/source.json build/amiri-quran.woff2 build/UthmanicHafs1Ver18.woff2 build/qpc_hafs.json build/tajwid_source.json $P/code/build/
 python3 src/tete.py; cp dist/version.txt $G/; cp $G/index.html $P/site-git/index.html

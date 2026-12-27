@@ -82,6 +82,7 @@ progress{width:100%;height:8px;accent-color:var(--red)}
 .li.ou{background:var(--soft)}.li.ou .tx small{display:none}.li.ou svg{transform:rotate(180deg)}#un{padding:0 20px 24px;display:grid;gap:12px}#un h4{margin:4px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:17px}#un dl{margin:0;display:grid;gap:12px}#un dt{font-weight:600}#un dd{margin:0}.of{display:grid;gap:4px}.of p:not(.src){font-size:20px;line-height:1.45;max-width:62ch}#un .src,.red{font-size:14px;color:var(--mut)}
 @media(min-width:900px){#side{inset:0 0 0 auto;bottom:0!important;width:47%;max-height:none;border-radius:0;box-shadow:-6px 0 30px #0003}body.fiche{padding-right:47%}body.fiche main{padding-bottom:130px}body.fiche footer.pl{right:47%}body.fiche .pl .opt{display:none}body.fiche #haut{right:calc(47% + 16px)}}
 @media(min-width:960px){.hd,.bar>div,#lgd,#aide,main,.pl>div{padding-left:clamp(32px,4vw,80px)!important;padding-right:clamp(32px,4vw,80px)!important}}
+body.suivi main{padding-bottom:75vh}
 @media(max-width:600px){.tc{width:100%}.tc button{flex:1;padding:0 6px;justify-content:center;font-size:15px}.ecoute{font-size:34px!important}.bar>div:first-child,.tj #lgd{flex-wrap:nowrap;overflow-x:auto}.bar button{flex:none}.ctl{grid-template-columns:2fr 1fr}.ctl label:last-child{grid-column:1/-1}.pl>div{flex-wrap:wrap;gap:6px 8px;padding-block:8px}#etat{flex:1 0 calc(100% - 190px)}.pl label{flex:1 1 28%}.pl select{width:100%}main{padding-bottom:190px}.tg{padding:0 11px}.tg.r{margin-left:0}}
 .ong{display:flex;flex-wrap:wrap;gap:6px}.ong button{flex:none;height:44px;padding:0 16px;border:0;border-radius:22px;background:#0003;color:#fff}#b-reg{margin-left:auto;display:flex;align-items:center;gap:8px;background:#fff;color:#0b5560;font-weight:600}#b-reg svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}#regl{max-width:860px;padding:0 20px 20px}.rh{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}#reglc h2{margin-top:20px}#nreg{margin-top:12px}.ong button[aria-current]{background:#fff;color:#0b5560;font-weight:600}
 #pg{display:none;padding:24px 16px 60px}body:not([data-vue=lire])[data-vue] :is(.ttl,.ctl,.bar,main,footer.pl){display:none}body:not([data-vue=lire])[data-vue] #pg{display:block}
@@ -124,11 +125,11 @@ progress{width:100%;height:8px;accent-color:var(--red)}
 <div class="bar"><div><div class="tc" role="group" aria-label="Couleurs de l’écran"><button data-c="blanc">Clair</button><button data-c="mushaf">Mushaf</button><button data-c="nuit">Sombre</button><button data-c="noir">Noir</button></div>
 <button class="tg" id="t-tj">Couleurs de tajwid</button><button class="tg" id="t-nr">Noms des règles</button><button class="tg" id="t-g">Mot à mot</button><button class="tg" id="t-p">Phonétique</button><button class="tg" id="t-fr">Traduction</button>
 <button class="tg" id="moins" aria-label="Réduire le texte arabe">A−</button><button class="tg" id="plus" aria-label="Agrandir le texte arabe">A+</button>
-<button class="tg" id="plein">Lire en plein écran</button><button class="tg r" id="b-leg">Règles et symboles</button><button class="tg" id="b-prog">Mes progrès</button></div><div id="lgd"></div><p id="aide"><span class="sou">Cliquez sur un mot : chaque lettre et chaque signe y est expliqué.</span><span class="tac">Touchez un mot : chaque lettre et chaque signe y est expliqué.</span> <span class="ver">Version du 27/12/2026 à 15h11</span></p></div>
+<button class="tg" id="plein">Lire en plein écran</button><button class="tg r" id="b-leg">Règles et symboles</button><button class="tg" id="b-prog">Mes progrès</button></div><div id="lgd"></div><p id="aide"><span class="sou">Cliquez sur un mot : chaque lettre et chaque signe y est expliqué.</span><span class="tac">Touchez un mot : chaque lettre et chaque signe y est expliqué.</span> <span class="ver">Version du 27/12/2026 à 17h26</span></p></div>
 <div id="pg"><p id="pmsg" role="status"></p><div id="page"></div></div>
 <main><div><div id="bloc" class="card" role="alert" hidden><h3>Le son est bloqué dans cet aperçu</h3><p>L’aperçu de Claude n’autorise pas l’audio qui vient d’internet. Téléchargez le fichier, puis ouvrez-le depuis le Finder avec Chrome ou Safari : le son fonctionnera.</p></div><p id="msg" role="status"></p><div id="texte"></div>
 <div class="row" id="nav"></div>
-<div class="src"><p>Texte arabe : Complexe du Roi Fahd pour l’impression du Coran (mushaf de Médine, lecture de Ḥafṣ), fourni par <a href="https://quran.com">Quran.com</a>, reçu à l’ouverture de chaque sourate et affiché sans aucune modification. Traduction des versets : Muhammad Hamidullah. Traduction mot à mot : <a href="https://github.com/DrUsamaN/CoranMot">Dr Usama Nonnenmacher</a>, reprise sans modification. Phonétique : Quran.com. Audio : <a href="https://everyayah.com">EveryAyah</a>. Minutage des mots : <a href="https://github.com/cpfair/quran-align">quran-align</a> (CC BY 4.0). Mise en page du mushaf (mode tahajjud) : Quran.com. Police du Coran : KFGQPC HAFS Uthmanic Script, du Complexe du Roi Fahd, non modifiée. Autres textes arabes : Amiri Quran (OFL). Mots coloriés et règles de tajwid : <a href="https://quran.foundation">Quran Foundation</a> (Quran.com), repris tels quels. La police coloriée (Tajweed V4) garde l’écriture du Complexe du Roi Fahd, avec des couleurs ajoutées par des bénévoles. Grammaire : <a href="https://corpus.quran.com">Quranic Arabic Corpus</a>, étiquettes traduites en français.</p><p>Version du 27/12/2026 à 15h11</p><p>Le cours et les explications des signes n’ont pas été relus par un enseignant. Ils aident à apprendre, mais ne remplacent pas un professeur.</p></div></div>
+<div class="src"><p>Texte arabe : Complexe du Roi Fahd pour l’impression du Coran (mushaf de Médine, lecture de Ḥafṣ), fourni par <a href="https://quran.com">Quran.com</a>, reçu à l’ouverture de chaque sourate et affiché sans aucune modification. Traduction des versets : Muhammad Hamidullah. Traduction mot à mot : <a href="https://github.com/DrUsamaN/CoranMot">Dr Usama Nonnenmacher</a>, reprise sans modification. Phonétique : Quran.com. Audio : <a href="https://everyayah.com">EveryAyah</a>. Minutage des mots : <a href="https://github.com/cpfair/quran-align">quran-align</a> (CC BY 4.0). Mise en page du mushaf (mode tahajjud) : Quran.com. Police du Coran : KFGQPC HAFS Uthmanic Script, du Complexe du Roi Fahd, non modifiée. Autres textes arabes : Amiri Quran (OFL). Mots coloriés et règles de tajwid : <a href="https://quran.foundation">Quran Foundation</a> (Quran.com), repris tels quels. La police coloriée (Tajweed V4) garde l’écriture du Complexe du Roi Fahd, avec des couleurs ajoutées par des bénévoles. Grammaire : <a href="https://corpus.quran.com">Quranic Arabic Corpus</a>, étiquettes traduites en français.</p><p>Version du 27/12/2026 à 17h26</p><p>Le cours et les explications des signes n’ont pas été relus par un enseignant. Ils aident à apprendre, mais ne remplacent pas un professeur.</p></div></div>
 <aside id="side" aria-label="Explication du mot"><div class="tete"><b>Explication du mot</b><button class="btn s" id="ferme">Fermer</button></div><div id="det"></div></aside></main>
 <footer class="pl"><div><button id="prec" aria-label="Verset précédent"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button><button id="play" aria-label="Écouter"><svg viewBox="0 0 24 24"><path id="ico" d="M7 4v16l13-8z"/></svg></button><button id="suiv" aria-label="Verset suivant"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5v14l10-7z"/></svg></button>
 <div id="etat"></div>
@@ -835,9 +836,23 @@ const setIcon = () => { $('ico').setAttribute('d', playing ? 'M6 4h4v16H6zM14 4h
 let blocked = false; document.addEventListener('securitypolicyviolation', e => { if (/media|default/.test(e.effectiveDirective || e.violatedDirective)) blocked = true; });
 const fail = async e => { if (e && e.name === 'AbortError') return; stop(); await new Promise(r => setTimeout(r, 50)); if (!SITE && (blocked || self !== top)) { if (vue !== 'lire') aller('lire'); $('bloc').hidden = false; $('bloc').scrollIntoView({ block: 'center' }); return; } $('msg').textContent = $('pmsg').textContent = 'L’audio ne se charge pas. Vérifiez la connexion internet, puis réessayez.'; };
 function stop() { playing = false; clearTimeout(wait); wait = 0; au.pause(); wa.pause(); cancelAnimationFrame(tick); document.querySelectorAll('.w.now').forEach(e => e.classList.remove('now')); setIcon(); if (S) status(); }
+// Pendant l'écoute, le verset lu reste au milieu de la partie visible. S'il est plus haut que l'écran, c'est le mot récité qui y reste.
+let aLaMain = false, glis = 0; for (const t of ['wheel', 'touchmove']) addEventListener(t, e => { if (!e.target.closest?.('#side')) { aLaMain = true; cancelAnimationFrame(glis); } }, { passive: true });
+const basVisible = () => { const D = $('side'), f = document.querySelector('footer.pl').getBoundingClientRect().top; return D.classList.contains('open') && innerWidth < 900 ? Math.min(f, D.getBoundingClientRect().top) : f; };
+function auMilieu(e, mot) {
+  cancelAnimationFrame(glis); if (vue !== 'lire' || !e) return;
+  const ecart = () => { const h = basVisible(), r = e.getBoundingClientRect(); if (r.height <= h - 16) return (r.top + r.bottom - h) / 2; if (!mot) return r.top - 8; const m = mot.getBoundingClientRect(); return Math.min(Math.max((m.top + m.bottom - h) / 2, r.top - 8), r.bottom - h + 8); };
+  const net = document.hidden || matchMedia('(prefers-reduced-motion:reduce)').matches, va = d => scrollBy({ top: d, behavior: 'instant' }); let calme = 0, n = 0;
+  const pas = () => { // la hauteur des versets encore jamais affichés est estimée : on remesure à chaque image
+    if (!e.isConnected || aLaMain || vue !== 'lire') return; const d = ecart(), y = scrollY;
+    if (Math.abs(d) < 1.5) calme++; else { calme = 0; va(net || n > 90 ? d : Math.abs(d) > 2 * innerHeight ? d - Math.sign(d) * innerHeight / 2 : Math.sign(d) * Math.max(1, Math.abs(d) * .14)); if (Math.abs(scrollY - y) < .1) calme++; }
+    if (calme < 6 && ++n < 150) glis = requestAnimationFrame(pas);
+  };
+  pas();
+}
 async function playVerse(a, withIntro) {
-  wa.pause(); clearTimeout(wait); wait = 0; $('msg').textContent = ''; mark(a, false); $('v' + a).scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
-  playing = true; setIcon(); intro = !!withIntro && a === 1 && pref.s !== 1 && pref.s !== 9;
+  wa.pause(); clearTimeout(wait); wait = 0; $('msg').textContent = ''; mark(a, false); aLaMain = false;
+  playing = true; setIcon(); intro = !!withIntro && a === 1 && pref.s !== 1 && pref.s !== 9; document.body.classList.add('suivi'); auMilieu(intro && document.querySelector('.bis') || $('v' + a));
   const me = ++turn, r = voice(pref.rec, intro ? 1 : pref.s);
   if (r !== pref.rec) $('msg').textContent = 'Pour cette sourate, la lecture est faite par Al-Husary.';
   if (SITE) {
@@ -851,7 +866,7 @@ async function playVerse(a, withIntro) {
 function follow(T) {
   cancelAnimationFrame(tick); if (!T && !SITE) return; let last = -1;
   const box = intro ? document.querySelector('.bis') : $('v' + pref.a), t = intro ? T[0][0] : T[pref.s - 1][pref.a - 1], ws = box.querySelectorAll('.w');
-  const f = () => { if (!playing) return; if (au.currentTime >= seg.end) return ended(); const c = (au.currentTime - seg.at) * 100; let k = -1; for (let i = 0; i < ws.length; i++) if (t[2 * i + 1] && c >= t[2 * i] && c <= t[2 * i + 1] + 4) k = i; if (k !== last) { ws[last]?.classList.remove('now'); ws[k]?.classList.add('now'); last = k; } tick = requestAnimationFrame(f); };
+  const f = () => { if (!playing) return; if (au.currentTime >= seg.end) return ended(); const c = (au.currentTime - seg.at) * 100; let k = -1; for (let i = 0; i < ws.length; i++) if (t[2 * i + 1] && c >= t[2 * i] && c <= t[2 * i + 1] + 4) k = i; if (k !== last) { ws[last]?.classList.remove('now'); ws[k]?.classList.add('now'); last = k; if (ws[k] && !aLaMain && box.offsetHeight > basVisible() - 16) auMilieu(box, ws[k]); } tick = requestAnimationFrame(f); };
   f();
 }
 // Le compteur d'images s'arrête quand la page est cachée : on surveille aussi la fin ici
@@ -1156,7 +1171,7 @@ function pageNuit() {
 <h2>Chaque nuit</h2><div class="nf"><label>Prières de 2 rakʿât<select id="nq-np">${optV([1, 2, 3, 4, 5, 6].map(x => [x, `${x} (${2 * x} rakʿât)`]), nuit.np)}</select></label><label>Shafʿ et witr ensuite<select id="nq-sw">${optV([[1, 'oui, 3 rakʿât'], [0, 'non, déjà priés']], +nuit.sw)}</select></label><label>Quantité à lire<input id="nq-qn" type="number" inputmode="numeric" min="1" max="${U[2]}" value="${nuit.qn}"></label><label>en<select id="nq-qu">${optV(Object.entries(UNITES).map(([k, x]) => [k, x[0]]), nuit.qu)}</select></label><label>Deux premières rakʿât<select id="nq-leg">${optV([[0, 'comme les autres'], [1, 'légères (sunna)']], +nuit.leg)}</select></label></div>
 ${der ? `<p class="bilan">Cette nuit, vous lisez jusqu’à <b>${nomS(der[0])}, verset ${der[2]}</b>. ${nn === 1 ? 'Vous terminez le Coran cette nuit.' : `À ce rythme, vous terminez le Coran en <b>${nn} nuits</b>, vers le ${fdate}.`}</p>` : '<p class="bilan">Tous les passages sont choisis à part : la lecture du Coran n’avance pas.</p>'}
 <details class="sun"><summary>Ce que rapporte la sunna</summary><ul>${SUNNA.map(([t, d, ref, u]) => `<li><b>${t}</b><span>${d} <a href="${u}" target="_blank" rel="noopener">${ref}</a></span></li>`).join('')}</ul></details>
-<p class="src">Version du 27/12/2026 à 15h11</p></section></div>`;
+<p class="src">Version du 27/12/2026 à 17h26</p></section></div>`;
   if (act && $(act)) $(act).focus();
 }
 const clicN = e => {
@@ -1370,7 +1385,7 @@ if (pref.th) ecran(pref.th);
 const occupe = () => document.hidden || playing || !$('nuit').hidden || $('side').classList.contains('open');
 async function aJour() {
   if (!location.hostname.endsWith('.github.io') || occupe()) return;
-  try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = (await r.text()).trim(); if (r.ok && !occupe() && v && v.length < 40 && v !== '27/12/2026 à 15h11' && sessionStorage.maj !== v) { sessionStorage.maj = v; location.replace(location.pathname + '?v=' + encodeURIComponent(v) + location.hash); } } catch {}
+  try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = (await r.text()).trim(); if (r.ok && !occupe() && v && v.length < 40 && v !== '27/12/2026 à 17h26' && sessionStorage.maj !== v) { sessionStorage.maj = v; location.replace(location.pathname + '?v=' + encodeURIComponent(v) + location.hash); } } catch {}
 }
 document.addEventListener('visibilitychange', aJour); aJour();
 prep('Husary_64kbps'); prep(pref.rec); modes(); show(pref.s, pref.a);

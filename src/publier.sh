@@ -9,6 +9,7 @@ deux() { K=0; "$1" > /tmp/p1 & A=$!; "$2" > /tmp/p2 & B=$!; wait $A || K=1; wait
 a1() { node src/source_test.cjs && node src/masque_test.cjs; }; a2() { node src/reseau_test.cjs; }; a3() { node src/altere_test.cjs; }; a4() { node src/fiche_test.cjs && node src/liste_test.cjs; }
 deux a1 a2
 deux a3 a4
+node src/milieu_test.cjs
 node src/mots_api_test.cjs; node src/mots_test.cjs
 P=/mnt/project-files/application-coran; G=/home/user/lecture-coran; mkdir -p $P/code/build
 cp dist/lecture-du-coran.html $P/; cp src/* $P/code/src/; cp src/* $G/src/; cp build/source.json build/amiri-quran.woff2 build/UthmanicHafs1Ver18.woff2 build/qpc_hafs.json build/tajwid_source.json $P/code/build/

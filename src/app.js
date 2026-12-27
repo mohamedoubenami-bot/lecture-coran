@@ -147,9 +147,23 @@ const setIcon = () => { $('ico').setAttribute('d', playing ? 'M6 4h4v16H6zM14 4h
 let blocked = false; document.addEventListener('securitypolicyviolation', e => { if (/media|default/.test(e.effectiveDirective || e.violatedDirective)) blocked = true; });
 const fail = async e => { if (e && e.name === 'AbortError') return; stop(); await new Promise(r => setTimeout(r, 50)); if (!SITE && (blocked || self !== top)) { if (vue !== 'lire') aller('lire'); $('bloc').hidden = false; $('bloc').scrollIntoView({ block: 'center' }); return; } $('msg').textContent = $('pmsg').textContent = 'L’audio ne se charge pas. Vérifiez la connexion internet, puis réessayez.'; };
 function stop() { playing = false; clearTimeout(wait); wait = 0; au.pause(); wa.pause(); cancelAnimationFrame(tick); document.querySelectorAll('.w.now').forEach(e => e.classList.remove('now')); setIcon(); if (S) status(); }
+// Pendant l'écoute, le verset lu reste au milieu de la partie visible. S'il est plus haut que l'écran, c'est le mot récité qui y reste.
+let aLaMain = false, glis = 0; for (const t of ['wheel', 'touchmove']) addEventListener(t, e => { if (!e.target.closest?.('#side')) { aLaMain = true; cancelAnimationFrame(glis); } }, { passive: true });
+const basVisible = () => { const D = $('side'), f = document.querySelector('footer.pl').getBoundingClientRect().top; return D.classList.contains('open') && innerWidth < 900 ? Math.min(f, D.getBoundingClientRect().top) : f; };
+function auMilieu(e, mot) {
+  cancelAnimationFrame(glis); if (vue !== 'lire' || !e) return;
+  const ecart = () => { const h = basVisible(), r = e.getBoundingClientRect(); if (r.height <= h - 16) return (r.top + r.bottom - h) / 2; if (!mot) return r.top - 8; const m = mot.getBoundingClientRect(); return Math.min(Math.max((m.top + m.bottom - h) / 2, r.top - 8), r.bottom - h + 8); };
+  const net = document.hidden || matchMedia('(prefers-reduced-motion:reduce)').matches, va = d => scrollBy({ top: d, behavior: 'instant' }); let calme = 0, n = 0;
+  const pas = () => { // la hauteur des versets encore jamais affichés est estimée : on remesure à chaque image
+    if (!e.isConnected || aLaMain || vue !== 'lire') return; const d = ecart(), y = scrollY;
+    if (Math.abs(d) < 1.5) calme++; else { calme = 0; va(net || n > 90 ? d : Math.abs(d) > 2 * innerHeight ? d - Math.sign(d) * innerHeight / 2 : Math.sign(d) * Math.max(1, Math.abs(d) * .14)); if (Math.abs(scrollY - y) < .1) calme++; }
+    if (calme < 6 && ++n < 150) glis = requestAnimationFrame(pas);
+  };
+  pas();
+}
 async function playVerse(a, withIntro) {
-  wa.pause(); clearTimeout(wait); wait = 0; $('msg').textContent = ''; mark(a, false); $('v' + a).scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
-  playing = true; setIcon(); intro = !!withIntro && a === 1 && pref.s !== 1 && pref.s !== 9;
+  wa.pause(); clearTimeout(wait); wait = 0; $('msg').textContent = ''; mark(a, false); aLaMain = false;
+  playing = true; setIcon(); intro = !!withIntro && a === 1 && pref.s !== 1 && pref.s !== 9; document.body.classList.add('suivi'); auMilieu(intro && document.querySelector('.bis') || $('v' + a));
   const me = ++turn, r = voice(pref.rec, intro ? 1 : pref.s);
   if (r !== pref.rec) $('msg').textContent = 'Pour cette sourate, la lecture est faite par Al-Husary.';
   if (SITE) {
@@ -163,7 +177,7 @@ async function playVerse(a, withIntro) {
 function follow(T) {
   cancelAnimationFrame(tick); if (!T && !SITE) return; let last = -1;
   const box = intro ? document.querySelector('.bis') : $('v' + pref.a), t = intro ? T[0][0] : T[pref.s - 1][pref.a - 1], ws = box.querySelectorAll('.w');
-  const f = () => { if (!playing) return; if (au.currentTime >= seg.end) return ended(); const c = (au.currentTime - seg.at) * 100; let k = -1; for (let i = 0; i < ws.length; i++) if (t[2 * i + 1] && c >= t[2 * i] && c <= t[2 * i + 1] + 4) k = i; if (k !== last) { ws[last]?.classList.remove('now'); ws[k]?.classList.add('now'); last = k; } tick = requestAnimationFrame(f); };
+  const f = () => { if (!playing) return; if (au.currentTime >= seg.end) return ended(); const c = (au.currentTime - seg.at) * 100; let k = -1; for (let i = 0; i < ws.length; i++) if (t[2 * i + 1] && c >= t[2 * i] && c <= t[2 * i + 1] + 4) k = i; if (k !== last) { ws[last]?.classList.remove('now'); ws[k]?.classList.add('now'); last = k; if (ws[k] && !aLaMain && box.offsetHeight > basVisible() - 16) auMilieu(box, ws[k]); } tick = requestAnimationFrame(f); };
   f();
 }
 // Le compteur d'images s'arrête quand la page est cachée : on surveille aussi la fin ici

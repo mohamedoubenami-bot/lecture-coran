@@ -11,7 +11,8 @@ deux a1 a2
 deux a3 a4
 a5() { node src/milieu_test.cjs; }; a6() { node src/profils_test.cjs; }
 deux a5 a6
-node src/mots_api_test.cjs; node src/mots_test.cjs
+node src/mots_api_test.cjs; a7() { node src/mots_test.cjs; }; a8() { node src/nuit_tajwid_test.cjs; }
+deux a7 a8
 P=/mnt/project-files/application-coran; G=/home/user/lecture-coran; mkdir -p $P/code/build
 cp dist/lecture-du-coran.html $P/; cp src/* $P/code/src/; cp src/* $G/src/; cp build/source.json build/amiri-quran.woff2 build/UthmanicHafs1Ver18.woff2 build/qpc_hafs.json build/tajwid_source.json $P/code/build/
 python3 src/tete.py; cp dist/version.txt $G/; cp $G/index.html $P/site-git/index.html

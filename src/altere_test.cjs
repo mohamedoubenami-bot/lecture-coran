@@ -5,7 +5,7 @@ const H = fs.readFileSync(process.argv[2] || '/home/user/app/dist/lecture-du-cor
 const PANNES = {
   decoupage: [['function affiche(d) {', 'function affiche(d) { const r = affiche0(d); return { ...r, t: r.t.map(t => "X" + t.slice(1)) }; }\nfunction affiche0(d) {']],
   oubli: [['function affiche(d) {', 'function affiche(d) { const r = affiche0(d); return { ...r, t: r.t.map((t, i) => i === r.t.length - 1 ? "" : t) }; }\nfunction affiche0(d) {']], // dernier mot perdu
-  tahajjud: [['<span class="mo">${esc(t)}', '<span class="mo">${esc("X" + t.slice(1))}'], ['BAS = () => esc(mots1(1, 0))', 'BAS = () => esc("X" + mots1(1, 0).slice(1))']],
+  tahajjud: [['data-r="${s}:${a}:${k}">${esc(t)}', 'data-r="${s}:${a}:${k}">${esc("X" + t.slice(1))}']],
   mot: [['<span>${esc(v.aff.t[k])}</span></div><div><p class="gloss">', '<span>${esc("X" + v.aff.t[k].slice(1))}</span></div><div><p class="gloss">']],
   lettre: [[': l.c)}</span>`', ': "X" + l.c)}</span>`']], signe: [['${signe(l, x, v)}</span>', '${"X" + signe(l, x, v)}</span>']], morceau: [['class="q">${esc(x.vu)}', 'class="q">${esc("X" + x.vu.slice(1))}']] };
 let mal = 0; const dit = (ok, t) => { if (!ok) mal++; console.log(ok ? 'ok ' : 'NON', t); };

@@ -64,12 +64,12 @@ async function motsColories(s, a, seul) { // mots d'un verset, tels qu'envoyés 
   return dessins.get(k) || [];
 }
 const sansEsp = t => t.replace(/\s/g, '');
-async function colorier(E, s, a, k0 = 0, seul) { // E : mots affichés en texte, à partir du mot k0
-  const d = brut(s, a), clair = !document.documentElement.dataset.c || document.documentElement.dataset.c === 'blanc'; if (!pref.tj || d.brut || !(PALETTES || clair)) return;
+async function colorier(E, s, a, k0 = 0, seul, voulu = () => pref.tj) { // E : mots affichés en texte, à partir du mot k0
+  const d = brut(s, a), clair = E[0]?.dataset.r ? /blanc|perso/.test(nuit.th) && X.classList.contains('cl') : !document.documentElement.dataset.c || document.documentElement.dataset.c === 'blanc'; if (!voulu() || d.brut || !(PALETTES || clair)) return;
   try {
     const M = await motsColories(s, a || 1, seul), T = affiche(d).t; if (M.length !== T.length || M.some((m, k) => sansEsp(m.t) !== sansEsp(T[k]))) return; // pas exactement les mêmes mots : le texte reçu reste
     await Promise.all([...new Set(E.map((_, i) => M[k0 + i].p))].map(police));
-    E.forEach((e, i) => { if (!e.isConnected || !pref.tj || e.classList.contains('gy') || e.textContent !== T[k0 + i]) return; const m = M[k0 + i]; e.textContent = m.g; e.className = 'gy'; e.style.fontFamily = 'v4p' + m.p; e.setAttribute('role', 'img'); e.setAttribute('aria-label', T[k0 + i]); });
+    E.forEach((e, i) => { if (!e.isConnected || !voulu() || e.classList.contains('gy') || e.textContent !== T[k0 + i]) return; const m = M[k0 + i]; e.textContent = m.g; e.className = 'gy'; e.style.fontFamily = 'v4p' + m.p; e.setAttribute('role', 'img'); e.setAttribute('aria-label', T[k0 + i]); });
   } catch { } // sans connexion, le texte reçu reste affiché, sans couleurs
 }
 const seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { seen.unobserve(e.target); paintVerse(e.target); } }, { rootMargin: '600px' });
@@ -78,8 +78,9 @@ const named = ls => { const o = new Map(); for (const l of ls) for (const r of l
 function paintVerse(el) { const s = +el.dataset.s, v = verse(s, +el.dataset.a);
   if (!el.dataset.nr) { el.dataset.nr = 1; el.querySelectorAll('.w').forEach((w, k) => w.insertAdjacentHTML('beforeend', named(lettres(v, k)).map(([n, g]) => `<small class="ru" style="--c:var(--${g})">${n}</small>`).join(''))); }
   colorier([...el.querySelectorAll('.w')].map(w => w.firstChild), s, +el.dataset.a); }
+const enTexte = e => { e.textContent = e.getAttribute('aria-label'); e.className = e.dataset.r ? 'mt' : ''; e.style.fontFamily = ''; e.removeAttribute('role'); e.removeAttribute('aria-label'); };
 function repaint() { // après un changement de réglage : on repart du texte reçu
-  document.querySelectorAll('.gy').forEach(e => { e.textContent = e.getAttribute('aria-label'); e.className = ''; e.style.fontFamily = ''; e.removeAttribute('role'); e.removeAttribute('aria-label'); });
+  document.querySelectorAll('.gy').forEach(enTexte); if (N.on) teindre();
   document.querySelectorAll('.vv').forEach(e => { seen.unobserve(e); seen.observe(e); }); document.querySelectorAll('[data-ex]').forEach(e => { if (e.dataset.plein) colorierEx(e); }); if (cur && $('big')) bigPaint(); }
 if (!PALETTES) new MutationObserver(repaint).observe(document.documentElement, { attributeFilter: ['data-c'] }); // sans palettes, le dessin noir ne sert que sur fond blanc
 

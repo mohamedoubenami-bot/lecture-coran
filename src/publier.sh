@@ -1,7 +1,7 @@
 #!/bin/bash
 # Mise en ligne. S'arrête si un seul caractère du Coran affiché diffère de la source.
 set -e
-cd /home/user/app; python3 -I src/api_test.py; python3 -I src/tajwid_pose.py > /dev/null; node src/donnees.js; python3 src/build.py
+cd /home/user/app; python3 -I src/api_test.py; python3 -I src/tajwid_pose.py > /dev/null; python3 -I src/couleurs_mots.py; node src/donnees.js; python3 src/build.py
 node src/cours_test.js; node src/coherence_test.js; node src/aff_test.js
 # en trois temps : trop d'essais lourds ensemble font expirer les attentes
 node src/texte_test.cjs
@@ -11,7 +11,7 @@ deux a1 a2
 deux a3 a4
 a5() { node src/milieu_test.cjs; }; a6() { node src/profils_test.cjs; }
 deux a5 a6
-node src/mots_api_test.cjs; a7() { node src/mots_test.cjs; }; a8() { node src/nuit_tajwid_test.cjs; }
+node src/mots_api_test.cjs; node src/regle_test.cjs; a7() { node src/mots_test.cjs; }; a8() { node src/nuit_tajwid_test.cjs; }
 deux a7 a8
 P=/mnt/project-files/application-coran; G=/home/user/lecture-coran; mkdir -p $P/code/build
 cp dist/lecture-du-coran.html $P/; cp src/* $P/code/src/; cp src/* $G/src/; cp build/source.json build/amiri-quran.woff2 build/UthmanicHafs1Ver18.woff2 build/qpc_hafs.json build/tajwid_source.json $P/code/build/

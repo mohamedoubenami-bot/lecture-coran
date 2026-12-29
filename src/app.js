@@ -17,7 +17,7 @@ async function load(id) {
   return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
 }
 let Q; try { Q = await load('d-donnees'); } catch (e) { $('sub').textContent = 'Ce navigateur est trop ancien pour ouvrir l’application. Mettez-le à jour (Chrome, Edge, Firefox ou Safari récents).'; return; }
-const S = Q.s, TAGS = Q.t, TJ = await load('d-tajwid'), times = {};
+const S = Q.s, TAGS = Q.t, TJ = await load('d-tajwid'), CO = await load('d-couleurs'), times = {};
 const timing = async r => times[r] ||= RECIT.find(x => x[0] === r)[2] ? load('d-t_' + r).then(d => d.map(s => s.map(a => { let p = 0; return a.map(x => p += x); }))) : Promise.resolve(null);
 
 const brut = (s, a) => a ? S[s - 1][4][a - 1] : S[0][4][0]; // verset 0 : la basmala en tête de sourate, prise dans 1:1
@@ -288,12 +288,27 @@ function brief(l, m, L, v) { // nom et sens en quelques mots
 const entier = v => v.aff.t.map((t, i) => t + v.aff.s[i]).join('') + v.aff.f === v.d[5], duMot = (t, mot) => [...t].every(c => c === 'ـ' || c === 'أ' || mot.includes(c));
 function ficheFidele(v, k) { const mot = v.aff.t[k], D = $('det'), txt = q => [...D.querySelectorAll(q)].map(e => e.textContent); return entier(v) && $('big').textContent === mot && txt('.tiles .lt').every(t => duMot(t, mot)) && txt('.sg .q').every(t => mot.includes(t)); }
 const segsDe = (v, k) => { const g = v.d[4][k], S1 = describe(g, TAGS); S1.forEach((x, i) => x.vu = v.aff.t[k].slice(g[2 * i], g[2 * i + 2])); return S1; };
+// Règles du mot : celles que la source marque sur ses lettres, puis les couleurs qu'elle dessine sans nommer de règle. Rien n'est déduit.
+// Quand la même règle est marquée à la fin d'un mot et au début du suivant, les deux mots sont montrés ensemble.
+const BITS = ['mu', 'm1', 'm2', 'm4', 'm6', 'gh', 'q', 'tf'], couleursDe = (s, a, k) => { const n = parseInt(CO[(a ? s : 1) - 1][(a || 1) - 1].slice(2 * k, 2 * k + 2), 16) || 0; return BITS.filter((_, i) => n >> i & 1); };
+function reglesDe(s, a, k) {
+  const v = verse(s, a), L = v.L.filter(l => l.w === k), bout = (j, r) => v.L.filter(l => l.w === j).slice(-2).some(l => l.r.includes(r)), tete = (j, r) => !!v.L.find(l => l.w === j)?.r.includes(r), o = [];
+  for (const r of new Set(L.flatMap(l => l.r))) { const f = LIRE[r]; if (!f) continue; const lie = f.n === 5 || f.n === 10 || f.n === 14, de = lie && k && tete(k, r) && bout(k - 1, r) ? k - 1 : k, z = lie && bout(k, r) && tete(k + 1, r) ? k + 1 : k, vues = new Set(); for (let j = de; j <= z; j++) couleursDe(s, a, j).forEach(c => vues.add(c)); o.push({ nom: RULES[r][0], tps: RULES[r][3], source: true, de, a: z, ...f, coul: f.c.filter(c => vues.has(c[0])) }); }
+  const dites = new Set(o.flatMap(x => x.coul.map(c => c[0]))); for (const c of couleursDe(s, a, k)) if (!dites.has(c)) { const [nom, tps, f] = COULEUR[c]; o.push({ nom, tps, source: false, de: k, a: k, ...f, coul: f.c }); }
+  return o;
+}
+function reglesHTML(s, a, k) {
+  const R = reglesDe(s, a, k); if (!R.length) return '<h2>Règle de lecture</h2><div class="regs"><p>La source ne marque aucune règle de tajwid sur ce mot.</p></div>';
+  return `<h2>${R.length > 1 ? 'Règles de lecture' : 'Règle de lecture'}</h2><div class="regs">${R.map(x => `<section class="rg"><h3 class="rn"><i class="dot" style="--c:var(--${x.coul.at(-1)?.[0] || 'line'})"></i>${x.nom}${x.tps ? ` <small>${x.tps}</small>` : ''}</h3>
+${x.a > x.de ? `<button class="ecoute" data-ex="${s},${a},${x.de},${x.a}" aria-label="Écouter ces mots"><span lang="ar" dir="rtl">…</span></button>` : ''}
+<p class="rd">${arTxt(x.d)}</p>${x.coul.length ? `<ul class="pt">${x.coul.map(([c, t]) => `<li><i class="dot" style="--c:var(--${c})"></i>${arTxt(t)}</li>`).join('')}</ul>` : ''}<p class="rp"><b>Pour la reconnaître.</b> ${arTxt(x.p)}</p><button class="lien" data-lec="${x.n - 1}">Voir la leçon ${x.n} : ${arTxt(LECONS[x.n - 1].t)}</button></section>`).join('')}<p class="src">Règles et couleurs : Quran.com. Explications rédigées pour l’appli, non relues par un enseignant.</p></div>`;
+}
 function detail() {
   const { s, a, k } = cur, v = verse(s, a), d = v.d, letters = lettres(v, k), segs = segsDe(v, k), root = segs.map(x => x.t.ROOT).find(Boolean), lem = (segs.find(x => x.t.stem) || segs[0]).t.LEM;
   const ligne = (l, i, m, g) => { const [t, x] = brief(l, m, v.L, v); return `<div class="li"><button data-i="${i}" data-m="${m}" aria-expanded="false">${g}<span class="tx"><b>${t}</b><small>${x}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>`; };
   $('det').innerHTML = `<div class="mot"><div class="big" lang="ar" id="big"><span>${esc(v.aff.t[k])}</span></div><div><p class="gloss">${esc(gloss(d, k))}</p><p class="phon" lang="ar-Latn">${esc(d[2][k])}</p>
 <div class="row"><button class="btn" id="w1">Écouter le mot</button><button class="btn s" id="w2">Lentement</button></div><p id="snd" role="status"></p></div></div>
-<h2>Lettres et signes</h2><div class="tiles">${letters.map((l, i) => (l.dans ? '' : ligne(l, i, '', `<span class="lt" lang="ar">${esc(l.stop && l.b !== '۞' && l.b !== '۩' ? tileMark(l.b) : l.c)}</span>`)) + (l.dans ? '' : l.d.filter(x => x.m).map(x => ligne(l, i, x.m, `<span class="lt sg1" lang="ar">${signe(l, x, v)}</span>`)).join(''))).join('')}</div><div id="un"></div>
+${reglesHTML(s, a, k)}<h2>Lettres et signes</h2><div class="tiles">${letters.map((l, i) => (l.dans ? '' : ligne(l, i, '', `<span class="lt" lang="ar">${esc(l.stop && l.b !== '۞' && l.b !== '۩' ? tileMark(l.b) : l.c)}</span>`)) + (l.dans ? '' : l.d.filter(x => x.m).map(x => ligne(l, i, x.m, `<span class="lt sg1" lang="ar">${signe(l, x, v)}</span>`)).join(''))).join('')}</div><div id="un"></div>
 <div><h2>Grammaire</h2>${segs.map(x => `<div class="sg"><i lang="ar" class="q">${esc(x.vu)}</i><div><b>${esc(x.name)}</b>${x.d.length ? '<br>' + esc(x.d.join(', ')) : ''}</div></div>`).join('')}
 ${lem ? `<div class="sg"><i lang="ar">${esc(lem)}</i><div><b>Forme du dictionnaire</b></div></div>` : ''}${root ? `<div class="sg"><i lang="ar">${esc([...root].join(' '))}</i><div><b>Racine</b></div></div>` : ''}<p class="src">Source : <a href="https://corpus.quran.com/wordmorphology.jsp?location=(${s}:${a || 1}:${k + 1})">Quranic Arabic Corpus</a>, traduit en français.</p>
 <p class="src">Sourate ${s}, ${a ? `verset ${a}` : 'basmala'}, mot ${k + 1}</p></div>`;
@@ -301,7 +316,8 @@ ${lem ? `<div class="sg"><i lang="ar">${esc(lem)}</i><div><b>Forme du dictionnai
   $('w1').onclick = () => playWord(s, a, k, 1); $('w2').onclick = () => playWord(s, a, k, .6);
   $('det').querySelector('.tiles').onclick = e => { const b = e.target.closest('.li>button'); if (!b) return; const D = $('side'), y = b.getBoundingClientRect().top; cur.clos = b.getAttribute('aria-expanded') === 'true'; cur.l = letters[b.dataset.i]; cur.m = b.dataset.m; one(); D.scrollTop += b.getBoundingClientRect().top - y; const h = D.querySelector('.tete').offsetHeight, r = b.getBoundingClientRect(), R = D.getBoundingClientRect(); if (r.top < R.top + h || !cur.clos && r.bottom > R.top + R.height / 2) D.scrollTop += r.top - R.top - h; }; // la ligne touchée ne bouge pas, sauf si son explication sortirait de l'écran
   document.querySelectorAll(`.vv[data-s="${s}"][data-a="${a}"] .w[data-k="${k}"]`).forEach(e => e.classList.add('sel'));
-  bigPaint(); one();
+  $('det').querySelector('.regs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.lec) { fermer(); aller('cours'); $('lec' + b.dataset.lec).scrollIntoView(); } else { const [x, y, i, z] = b.dataset.ex.split(',').map(Number); playWord(x, y, i, 1, z); } };
+  bigPaint(); one(); remplir($('det').querySelector('.regs'));
 }
 function ficheBrute(s, a) { $('det').innerHTML = '<div><p class="ar" lang="ar"></p><p class="src">Le détail de ce mot ne correspond pas au texte reçu. Il n’est pas affiché : voici le texte reçu.</p></div>'; $('det').querySelector('.ar').textContent = recuDe(s, a); }
 const bigPaint = () => colorier([$('big').firstChild], cur.s, cur.a, cur.k);

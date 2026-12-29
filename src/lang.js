@@ -81,6 +81,34 @@ const RULES = {
 };
 // Légende de Quran.com pour ses mots coloriés
 const GROUPS = { m6: 'Prolongation obligatoire de 6 temps', m4: 'Prolongation de 4 ou 5 temps', m2: 'Prolongation de 2, 4 ou 6 temps, au choix', m1: 'Prolongation normale de 2 temps', gh: 'Son dans le nez, 2 temps (ghunna, ikhfâʾ, iqlâb, idghâm avec ghunna)', q: 'Rebond (qalqala)', tf: 'Lettre épaisse (tafkhîm)', mu: 'Lettre écrite mais non prononcée' };
+// Fiche du mot : pour chaque règle marquée par la source, quoi faire (d), comment la reconnaître (p), sens de chaque couleur (c), numéro de la leçon (n)
+const LIRE = {
+  ghunnah: { d: 'Restez sur le « n » ou le « m » 2 temps, en faisant résonner le son dans le nez.', p: 'Le noun ou le mîm porte une shadda : نّ ou مّ.', c: [['gh', 'la lettre à faire résonner dans le nez']], n: 4 },
+  ikhfa: { d: 'Ne dites pas un « n » net. La langue ne touche pas le palais : le son passe par le nez pendant 2 temps, puis dites la lettre suivante.', p: 'Un « n » sans voyelle, ou un tanwin, vient devant l’une de ces 15 lettres : ت ث ج د ذ ز س ش ص ض ط ظ ف ق ك.', c: [['gh', 'le « n » caché, dit dans le nez']], n: 5 },
+  ikhfa_shafawi: { d: 'Ne serrez pas les lèvres : elles se touchent à peine, le « m » passe par le nez pendant 2 temps, puis dites le « b ».', p: 'Un « m » sans voyelle vient devant un ب.', c: [['gh', 'le « m » dit dans le nez']], n: 10 },
+  iqlab: { d: 'Dites « m » à la place du « n », dans le nez, pendant 2 temps, puis dites le « b ».', p: 'Un « n » sans voyelle, ou un tanwin, vient devant un ب. Un petit mîm ۢ est écrit pour le rappeler.', c: [['gh', 'le « m » à dire dans le nez'], ['mu', 'ce qui est écrit mais ne se dit pas']], n: 5 },
+  idghaam_ghunnah: { d: 'Ne dites pas le « n ». Passez directement à la première lettre du mot suivant et dites-la dans le nez pendant 2 temps.', p: 'Un « n » sans voyelle, ou un tanwin, vient devant un mot qui commence par يـ ن م ou و.', c: [['mu', 'le « n » écrit, qu’on ne dit pas'], ['gh', 'la lettre à dire dans le nez']], n: 5 },
+  idghaam_shafawi: { d: 'Les deux « m » n’en font qu’un : dites un seul « m » appuyé, dans le nez, pendant 2 temps.', p: 'Un « m » sans voyelle finit un mot, et le mot suivant commence par un « m ».', c: [['gh', 'le « m » à dire dans le nez']], n: 10 },
+  idghaam_no_ghunnah: { d: 'Ne dites pas le « n ». Passez directement au « l » ou au « r » du mot suivant, doublé, sans passer par le nez.', p: 'Un « n » sans voyelle, ou un tanwin, vient devant un mot qui commence par ل ou ر.', c: [['mu', 'le « n » écrit, qu’on ne dit pas']], n: 5 },
+  idghaam_mutajanisayn: { d: 'Ne dites pas la première lettre. Passez directement à la seconde, doublée.', p: 'Les deux lettres se disent au même endroit de la bouche. La première n’a aucun signe, la seconde porte une shadda.', c: [['mu', 'la première lettre, qu’on ne dit pas']], n: 14 },
+  idghaam_mutaqaribayn: { d: 'Ne dites pas la première lettre. Passez directement à la seconde, doublée.', p: 'Les deux lettres se disent à des endroits voisins de la bouche. La première n’a aucun signe, la seconde porte une shadda.', c: [['mu', 'la première lettre, qu’on ne dit pas']], n: 14 },
+  qalqalah: { d: 'Faites rebondir la lettre légèrement, sans ajouter de voyelle. À l’arrêt, le rebond est plus net.', p: 'Une de ces 5 lettres n’a pas de voyelle, ou l’on s’arrête dessus : ق ط ب ج د.', c: [['q', 'la lettre qui rebondit']], n: 9 },
+  madd_2: { d: 'Tenez la voyelle 2 temps, ni plus ni moins.', p: 'Une voyelle est suivie de sa lettre longue : alif, wâw, yâʾ, ou leur petite forme.', c: [['m1', 'la voyelle à tenir 2 temps']], n: 1 },
+  madd_246: { d: 'À l’arrêt sur ce mot, tenez la voyelle 2, 4 ou 6 temps. Choisissez une durée et gardez-la. Si vous continuez, tenez-la 2 temps.', p: 'La voyelle longue est juste avant la dernière lettre du mot où l’on s’arrête.', c: [['m2', 'la voyelle à tenir 2, 4 ou 6 temps']], n: 8 },
+  madd_munfasil: { d: 'Tenez la voyelle 4 ou 5 temps. Choisissez une durée et gardez-la pendant toute la lecture.', p: 'La voyelle longue finit un mot, et une hamza commence le suivant. La vague ـٓ est écrite dessus.', c: [['m4', 'la voyelle à tenir 4 ou 5 temps']], n: 6 },
+  madd_muttasil: { d: 'Tenez la voyelle 4 ou 5 temps. Cette prolongation est obligatoire.', p: 'La voyelle longue et la hamza (ء أ إ ؤ ئ) sont dans le même mot. La vague ـٓ est écrite dessus.', c: [['m4', 'la voyelle à tenir 4 ou 5 temps']], n: 6 },
+  madd_6: { d: 'Tenez la voyelle 6 temps : c’est la durée la plus longue, et elle est obligatoire.', p: 'Une lettre avec une shadda ou sans voyelle vient juste après. La vague ـٓ est écrite dessus.', c: [['m6', 'la voyelle à tenir 6 temps']], n: 6 },
+  hamzat_wasl: { d: 'Si vous venez du mot d’avant, ou si une petite lettre est collée devant, sautez l’alif ٱ. Il se dit seulement si vous commencez par lui.', p: 'L’alif porte un petit signe en forme de ص : ٱ.', c: [['mu', 'l’alif à sauter']], n: 2 },
+  lam_shamsiyyah: { d: 'Ne dites pas le « l ». Passez directement à la lettre suivante, doublée.', p: 'Le lâm après ٱ n’a aucun signe, et la lettre suivante porte une shadda.', c: [['mu', 'le « l » à sauter']], n: 2 },
+  silent: { d: 'Ne dites pas cette lettre en continuant votre lecture. Avec le petit cercle allongé ـ۠, elle se dit seulement à l’arrêt sur le mot.', p: 'La lettre est en gris dans le mot.', c: [['mu', 'la lettre écrite, mais non dite']], n: 2 }
+};
+// Couleurs que la source dessine sans nommer de règle : [nom, durée, fiche]
+const COULEUR = {
+  mu: ['Lettre non prononcée', '', { d: 'Ne dites pas cette lettre.', p: 'Elle est en gris dans le mot.', c: [['mu', 'la lettre écrite, mais non dite']], n: 2 }], m1: ['Madd naturel', '2 temps', LIRE.madd_2], m2: ['Madd ʿâriḍ', '2, 4 ou 6 temps', LIRE.madd_246], m6: ['Madd lâzim', '6 temps', LIRE.madd_6], q: ['Qalqala', '', LIRE.qalqalah],
+  m4: ['Prolongation', '4 ou 5 temps', { d: 'Tenez la voyelle 4 ou 5 temps. Gardez la même durée pendant toute la lecture.', p: 'La vague ـٓ est écrite dessus.', c: [['m4', 'la voyelle à tenir 4 ou 5 temps']], n: 6 }],
+  gh: ['Son dans le nez', '2 temps', { d: 'Faites résonner la lettre dans le nez pendant 2 temps.', p: 'La lettre est en vert dans le mot.', c: [['gh', 'la lettre à dire dans le nez']], n: 4 }],
+  tf: ['Tafkhîm (lettre épaisse)', '', { d: 'Dites cette lettre la bouche pleine : l’arrière de la langue monte et le son devient grave.', p: 'Sept lettres sont toujours épaisses : خ ص ض غ ط ق ظ. Le râʾ et le « l » du nom d’Allah le sont selon la voyelle.', c: [['tf', 'la lettre épaisse']], n: 3 }]
+};
 // Règles nommées sous les mots, même sans couleur propre
 const NAMED = /^(ghunnah|ikhfa|iqlab|idghaam|izhar|qalq|madd_(246|leen|m|6))/;
 // Libellés courts de la légende toujours visible

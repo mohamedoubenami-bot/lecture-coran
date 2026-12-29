@@ -9,7 +9,7 @@ deux() { K=0; "$1" > /tmp/p1 & A=$!; "$2" > /tmp/p2 & B=$!; wait $A || K=1; wait
 a1() { node src/source_test.cjs && node src/masque_test.cjs; }; a2() { node src/reseau_test.cjs; }; a3() { node src/altere_test.cjs; }; a4() { node src/fiche_test.cjs && node src/liste_test.cjs; }
 deux a1 a2
 deux a3 a4
-a5() { node src/milieu_test.cjs; }; a6() { node src/profils_test.cjs; }
+a5() { node src/milieu_test.cjs; }; a6() { node src/nuit_sourate_test.cjs && node src/profils_test.cjs; }
 deux a5 a6
 node src/mots_api_test.cjs; node src/regle_test.cjs; a7() { node src/mots_test.cjs; }; a8() { node src/nuit_tajwid_test.cjs; }
 deux a7 a8
